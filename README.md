@@ -1,2 +1,57 @@
-# adaptive-zero-day-ids
-An adaptive autoencoder-based intrusion detection system (IDS) designed for zero-day attack detection, featuring ADWIN-based concept drift detection, adaptive thresholding, explainable AI (Integrated Gradients), and real-time network traffic analysis.
+# Adaptive Zero-Day Intrusion Detection System
+
+## Overview
+
+This project aims to develop an adaptive autoencoder-based Intrusion Detection System (IDS) for detecting previously unseen network attacks. The proposed system integrates concept drift detection, adaptive model updates, dynamic anomaly thresholds, and explainable artificial intelligence (XAI) within a unified architecture.
+
+## Project Objectives
+
+- Detect previously unseen attacks using reconstruction-based anomaly detection.
+- Monitor changes in network traffic distributions using ADWIN.
+- Adapt the autoencoder to evolving network conditions.
+- Reduce false positive rates through adaptive thresholding.
+- Explain anomaly scores using Integrated Gradients.
+- Support real-time and offline network traffic analysis.
+- Evaluate detection performance, processing latency, and computational efficiency.
+
+## Technology Stack
+
+- Python 3.13
+- PyTorch
+- NumPy
+- Pandas
+- Scikit-learn
+- River (ADWIN)
+- Streamlit
+- SQLite
+- Matplotlib
+- Psutil
+- Pytest
+
+## Installation
+
+```bash
+git clone <https://github.com/dodorakunu/adaptive-zero-day-ids.git>
+cd adaptive-zero-day-ids
+
+py -3.13 -m venv .venv
+source .venv/Scripts/activate
+
+python -m pip install -r requirements.lock
+```
+
+## Project Status
+
+Under active development. This system is a research-oriented intrusion detection prototype, not a production-ready intrusion prevention system.
+
+## Authors
+
+- Feyza Sapan
+- Yiğit Ünal
+
+## Academic Information
+
+Gazi University  
+Faculty of Engineering  
+Department of Computer Engineering  
+Graduation Project — 2026–2027
