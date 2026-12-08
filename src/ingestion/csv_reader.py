@@ -27,7 +27,7 @@ def _read_csv(
 
 
 def read_flow_csvs(
-    path: Path, *, columns: Collection[str] | None = None,
+    path: Path, *, columns: Collection[str] | None = None, source_names: Collection[str] | None = None,
 ) -> Iterator[tuple[str, pd.DataFrame]]:
     """Yield each CSV as a frame, keeping memory bounded to one source file."""
     if path.is_file() and path.suffix.lower() == ".zip":
@@ -40,6 +40,8 @@ def read_flow_csvs(
             if not members:
                 raise ValueError(f"No CSV members found in {path}")
             for member in members:
+                if source_names is not None and member.filename not in source_names:
+                    continue
                 yield member.filename, _read_csv(lambda: archive.open(member), member.filename, columns)
         return
 
@@ -52,4 +54,6 @@ def read_flow_csvs(
 
     for file in files:
         source = file.relative_to(path).as_posix() if path.is_dir() else file.name
+        if source_names is not None and source not in source_names:
+            continue
         yield source, _read_csv(lambda: file.open("rb"), source, columns)

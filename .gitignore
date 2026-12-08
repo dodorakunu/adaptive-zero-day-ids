@@ -5,3 +5,4 @@ __pycache__/
 !/data/raw/.gitkeep
 /results/eda/
 /data/manifests/cicids2017/
+/artifacts/preprocessing/cicids2017/
