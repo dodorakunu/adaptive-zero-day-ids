@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+/.venv/
+/data/raw/*
+!/data/raw/.gitkeep
+/results/eda/
+/data/manifests/cicids2017/
+/artifacts/preprocessing/cicids2017/
