@@ -33,6 +33,32 @@ def validate_config(config: dict[str, Any]) -> None:
     if not isinstance(config, dict):
         raise ValueError("Configuration must be a JSON object.")
 
+    allowed_fields = {
+        "device",
+        "model_adaptation",
+        "threshold_adaptation",
+        "xai_enabled",
+        "train_batch_size",
+        "max_epochs",
+        "early_stopping_patience",
+        "drift_min_records",
+        "replay_buffer_size",
+        "adapt_max_epochs",
+        "ig_steps",
+        "learning_rate",
+        "adapt_lr",
+        "drift_delta",
+        "threshold_quantile",
+        "threshold_smoothing_alpha",
+        "seed",
+    }
+
+    unknown_fields = sorted(set(config) - allowed_fields)
+    if unknown_fields:
+        raise ValueError(
+            f"Unknown configuration fields: {', '.join(unknown_fields)}"
+        )
+
     if config.get("device") not in ("cpu", "cuda"):
         raise ValueError("Invalid device.")
 

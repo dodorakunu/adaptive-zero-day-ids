@@ -31,13 +31,36 @@ This project aims to develop an adaptive autoencoder-based Intrusion Detection S
 ## Installation
 
 ```bash
-git clone <https://github.com/dodorakunu/adaptive-zero-day-ids.git>
+git clone https://github.com/dodorakunu/adaptive-zero-day-ids.git
 cd adaptive-zero-day-ids
 
+# Windows
 py -3.13 -m venv .venv
 source .venv/Scripts/activate
 
+# Linux / macOS
+# python3 -m venv .venv
+# source .venv/bin/activate
+
 python -m pip install -r requirements.lock
+```
+
+## Usage
+
+Run scripts as modules from the repository root:
+
+```bash
+# Exploratory data analysis
+python -m scripts.inspect_dataset
+
+# Chronological, session-disjoint dataset split
+python -m scripts.split_dataset
+
+# Fit preprocessing parameters on normal training traffic
+python -m scripts.fit_preprocessing
+
+# Run tests
+pytest
 ```
 
 ## Project Status

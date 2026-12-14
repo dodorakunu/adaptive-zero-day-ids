@@ -55,6 +55,15 @@ def test_missing_parameter():
         validate_config(config)
 
 
+def test_unknown_parameter():
+
+    config = load_config()
+    config["unknown_option"] = 123
+
+    with pytest.raises(ValueError, match="Unknown configuration fields"):
+        validate_config(config)
+
+
 def test_missing_config_file(tmp_path):
 
     with pytest.raises(FileNotFoundError):
