@@ -13,7 +13,7 @@ import pandas as pd
 from src.ingestion.csv_reader import read_flow_csvs
 from src.ingestion.feature_mapper import FEATURE_COLUMNS, NUMERIC_COLUMNS, SCHEMA_VERSION, map_flow_record
 from src.preprocessing.cleaner import clean_features
-from src.preprocessing.scaler import fit_numeric_parameters
+from src.preprocessing.transformer import fit_preprocessing_from_cleaned
 
 FIT_SPLIT = "normal_training"
 
@@ -68,8 +68,11 @@ def _load_training_capture(dataset: Path, training_rows: dict[str, np.ndarray], 
     return pd.concat(frames, names=["source", "row_index"])
 
 
-def _clean_numeric_training(training: pd.DataFrame, numeric_names: tuple[str, ...]) -> tuple[np.ndarray, Counter]:
+def _clean_training_rows(
+    training: pd.DataFrame, numeric_names: tuple[str, ...],
+) -> tuple[np.ndarray, list[str], Counter]:
     matrix = np.empty((len(training), len(numeric_names)), dtype=np.float64)
+    protocols: list[str] = []
     rejected = Counter()
     used = 0
     received_at = datetime.now(timezone.utc)
@@ -85,8 +88,9 @@ def _clean_numeric_training(training: pd.DataFrame, numeric_names: tuple[str, ..
             rejected[str(error).removeprefix(f"{record.record_id}: ")] += 1
             continue
         matrix[used] = [cleaned[name] for name in numeric_names]
+        protocols.append(str(cleaned["protocol"]))
         used += 1
-    return matrix[:used], rejected
+    return matrix[:used], protocols, rejected
 
 
 def fit_training_artifact(dataset: Path, splits: Path, output: Path) -> dict:
@@ -112,12 +116,14 @@ def fit_training_artifact(dataset: Path, splits: Path, output: Path) -> dict:
     raw = _load_training_capture(dataset, rows_by_source, manifest)
     training = raw.drop_duplicates()
     numeric_names = tuple(NUMERIC_COLUMNS.values())
-    matrix, rejections = _clean_numeric_training(training, numeric_names)
-    fitted, dropped = fit_numeric_parameters(matrix, numeric_names)
+    matrix, protocols, rejections = _clean_training_rows(training, numeric_names)
+    fitted_params = fit_preprocessing_from_cleaned(matrix, protocols, numeric_names)
 
     artifact = {
-        "artifact_version": 1,
+        "preprocessing_id": fitted_params["preprocessing_id"],
+        "artifact_version": fitted_params["artifact_version"],
         "feature_schema_version": SCHEMA_VERSION,
+        "dictionary_sha256": fitted_params["dictionary_sha256"],
         "fit_split": FIT_SPLIT,
         "dataset": dataset.name,
         "dataset_sha256": dataset_digest,
@@ -131,9 +137,13 @@ def fit_training_artifact(dataset: Path, splits: Path, output: Path) -> dict:
             "rejections_by_reason": dict(rejections),
             "used": len(matrix),
         },
-        "numeric_feature_order": list(fitted),
-        "numeric_parameters": fitted,
-        "dropped_numeric_features": dropped,
+        "feature_order": fitted_params["feature_order"],
+        "numeric_feature_order": fitted_params["numeric_feature_order"],
+        "numeric_parameters": fitted_params["numeric_parameters"],
+        "categorical_parameters": fitted_params["categorical_parameters"],
+        "feature_groups": fitted_params["feature_groups"],
+        "reference_median": fitted_params["reference_median"],
+        "dropped_numeric_features": fitted_params["dropped_numeric_features"],
     }
     if dataset_digest is None:
         artifact["training_source_sha256"] = {
