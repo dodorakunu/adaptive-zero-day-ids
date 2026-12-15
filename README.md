@@ -59,6 +59,9 @@ python -m scripts.split_dataset
 # Fit preprocessing parameters on normal training traffic
 python -m scripts.fit_preprocessing
 
+# Train initial static Autoencoder, calibrate threshold, and activate bundle
+python -m scripts.train_static_prototype
+
 # Run tests
 pytest
 ```

@@ -1,0 +1,119 @@
+"""Train the initial static Autoencoder bundle from verified CICIDS2017 normal splits."""
+
+import argparse
+from collections import defaultdict
+from datetime import datetime, timezone
+from hashlib import file_digest
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from src.application.static_pipeline import train_initial_bundle
+from src.config_loader import DEFAULT_CONFIG_PATH, load_config
+from src.contracts import TrafficRecord
+from src.ingestion.csv_reader import read_flow_csvs
+from src.ingestion.feature_mapper import FEATURE_COLUMNS, map_flow_record
+
+REQUIRED_SPLITS = ("normal_training", "normal_validation", "normal_calibration")
+
+
+def _sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def _load_normal_split_records(dataset: Path, splits_dir: Path) -> dict[str, list[TrafficRecord]]:
+    manifest_path = splits_dir / "split_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != 1:
+        raise ValueError("Unsupported split manifest version")
+
+    if dataset.is_file() and _sha256(dataset) != manifest["input_sha256"]:
+        raise ValueError("Dataset checksum does not match split manifest")
+
+    assignments_path = splits_dir / "split_assignments.csv.gz"
+    if _sha256(assignments_path) != manifest["output_sha256"][assignments_path.name]:
+        raise ValueError("Assignment checksum does not match split manifest")
+
+    rows_by_split_source: dict[str, dict[str, list[np.ndarray]]] = {
+        split: defaultdict(list) for split in REQUIRED_SPLITS
+    }
+    needed_sources: set[str] = set()
+    for chunk in pd.read_csv(
+        assignments_path,
+        usecols=["source", "source_row", "split"],
+        chunksize=100_000,
+        dtype={"source": "string", "source_row": "int64", "split": "string"},
+    ):
+        subset = chunk.loc[chunk["split"].isin(REQUIRED_SPLITS)]
+        for (split_name, source), group in subset.groupby(["split", "source"], sort=False)["source_row"]:
+            rows_by_split_source[str(split_name)][str(source)].append(group.to_numpy())
+            needed_sources.add(str(source))
+
+    records_by_split: dict[str, list[TrafficRecord]] = {split: [] for split in REQUIRED_SPLITS}
+    columns = tuple(FEATURE_COLUMNS)
+    received_at = datetime.now(timezone.utc)
+
+    for source, frame in read_flow_csvs(dataset, source_names=needed_sources):
+        if dataset.is_dir() and _sha256(dataset / source) != manifest["source_sha256"][source]:
+            raise ValueError(f"Source checksum mismatch: {source}")
+        for split_name in REQUIRED_SPLITS:
+            chunks = rows_by_split_source[split_name].get(source)
+            if not chunks:
+                continue
+            row_numbers = np.concatenate(chunks)
+            chosen = frame.iloc[row_numbers - 1]
+            labels = chosen["Label"].astype("string").str.strip().str.upper()
+            if not labels.fillna("UNKNOWN").eq("BENIGN").all():
+                raise ValueError(f"{source}: split {split_name} contains non-BENIGN rows")
+            if split_name == "normal_training":
+                chosen = chosen.drop_duplicates()
+            for row_index, *values in chosen.loc[:, list(columns)].itertuples(name=None):
+                records_by_split[split_name].append(
+                    map_flow_record(
+                        dict(zip(columns, values, strict=True)),
+                        source_id=source,
+                        seq=int(row_index) + 1,
+                        event_time=None,
+                        received_at=received_at,
+                    )
+                )
+
+    return records_by_split
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "dataset",
+        nargs="?",
+        type=Path,
+        default=Path("data/raw/cicids2017/GeneratedLabelledFlows.zip"),
+        help="Original flow archive, CSV file, or CSV directory used to build the split",
+    )
+    parser.add_argument("--splits", type=Path, default=Path("data/manifests/cicids2017"))
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
+    parser.add_argument("--artifacts", type=Path, default=Path("artifacts"))
+    parser.add_argument("--bundle-id", help="Optional explicit bundle version ID")
+    args = parser.parse_args()
+
+    config = load_config(args.config)
+    splits = _load_normal_split_records(args.dataset, args.splits)
+    loaded = train_initial_bundle(
+        splits["normal_training"],
+        splits["normal_validation"],
+        splits["normal_calibration"],
+        config=config,
+        artifacts_root=args.artifacts,
+        bundle_id=args.bundle_id,
+    )
+    print(f"Active bundle: {loaded.bundle.bundle_id}")
+    print(f"Model: {loaded.bundle.model_id} (input_dim={loaded.model.input_dim}, latent={loaded.model.latent_dim})")
+    print(f"Preprocessing: {loaded.bundle.preprocessing_id}")
+    print(f"Threshold: {loaded.bundle.threshold_id} (tau_0={loaded.decider.threshold:.6g})")
+
+
+if __name__ == "__main__":
+    main()
