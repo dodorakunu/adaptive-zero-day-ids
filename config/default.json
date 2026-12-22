@@ -1,3 +1,4 @@
+
 {
     "device": "cpu",
     "model_adaptation": true,
@@ -13,6 +14,10 @@
     "adapt_max_epochs": 5,
     "threshold_quantile": 0.999,
     "threshold_smoothing_alpha": 0.2,
+    "threshold_window_size": 4096,
+    "threshold_min_samples": 1024,
+    "threshold_min_confidence_ratio": 0.80,
+    "threshold_max_anomaly_ratio": 0.05,
     "ig_steps": 32,
     "xai_enabled": true,
     "seed": 42
