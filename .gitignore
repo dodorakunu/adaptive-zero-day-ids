@@ -12,3 +12,5 @@ __pycache__/
 /artifacts/thresholds/*
 !/artifacts/thresholds/.gitkeep
 /artifacts/bundles/
+
+results/static_evaluation/
