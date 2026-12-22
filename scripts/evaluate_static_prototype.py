@@ -25,6 +25,8 @@ from src.evaluation.static_visualizer import (
     generate_visualizations,
 )
 
+from src.ingestion.temporal_loader import load_temporal_splits
+
 EVALUATION_SPLITS = (
     "previous_distribution_test",
     "reference_validation",
@@ -77,8 +79,125 @@ def load_assignments(dataset, splits_dir):
 
     return assignments
 
+def evaluate_temporal_bundle(dataset, splits_dir, loaded):
+
+    """Evaluate a bundle using causal temporal input features."""
+
+    results = {}
+    labels_by_split = defaultdict(list)
+    scores_by_split = defaultdict(list)
+
+    for split in EVALUATION_SPLITS:
+
+        started = perf_counter()
+
+        temporal = load_temporal_splits(
+            dataset,
+            splits_dir,
+            [split],
+        )[split]
+
+        loading_time = perf_counter() - started
+
+        records = temporal["records"]
+        labels = temporal["labels"]
+
+        preprocessing_time = 0.0
+        inference_time = 0.0
+
+        for start in range(0, len(records), CHUNK_SIZE):
+
+            batch = records[start:start + CHUNK_SIZE]
+
+            batch_labels = labels[
+                start:start + CHUNK_SIZE
+            ]
+
+            started = perf_counter()
+
+            matrix, valid_records, errors = (
+                loaded.transformer.transform_batch_matrix(
+                    batch
+                )
+            )
+
+            preprocessing_time += (
+                perf_counter() - started
+            )
+
+            if errors or len(valid_records) != len(batch):
+                raise ValueError(
+                    f"Preprocessing rejected records: {errors[:3]}"
+                )
+
+            if [r.record_id for r in valid_records] != [
+                r.record_id for r in batch
+            ]:
+                raise ValueError("Record alignment mismatch")
+
+            started = perf_counter()
+
+            scores = loaded.scorer.score_batch(
+                matrix,
+                batch_size=1024,
+            )
+
+            inference_time += (
+                perf_counter() - started
+            )
+
+            if len(scores) != len(batch_labels):
+                raise ValueError(
+                    "Score-label alignment mismatch"
+                )
+
+            labels_by_split[split].extend(batch_labels)
+
+            scores_by_split[split].extend(
+                scores.tolist()
+            )
+
+        count = len(labels_by_split[split])
+
+        if count == 0 or count != len(records):
+            raise ValueError(
+                f"Incomplete temporal evaluation: {split}"
+            )
+
+        metrics = evaluate_static_predictions(
+            labels_by_split[split],
+            scores_by_split[split],
+            loaded.decider.threshold,
+        )
+
+        metrics["preprocessing_ms_per_record"] = (
+            preprocessing_time * 1000 / count
+        )
+
+        metrics["inference_ms_per_record"] = (
+            inference_time * 1000 / count
+        )
+
+        metrics["temporal_loading_ms_per_record"] = (
+            loading_time * 1000 / count
+        )
+
+        results[split] = metrics
+
+        del temporal, records, labels
+
+    return results, labels_by_split, scores_by_split
 
 def evaluate_bundle(dataset, splits_dir, loaded):
+
+    if loaded.transformer.feature_profile == "temporal_v1":
+
+        return evaluate_temporal_bundle(
+            dataset,
+            splits_dir,
+            loaded,
+        )
+
     assignments = load_assignments(dataset, splits_dir)
 
     needed_sources = {
@@ -274,6 +393,13 @@ def main():
         "device": "cpu",
         "inference_batch_size": 1024,
         "results": results,
+        "feature_profile": loaded.transformer.feature_profile,
+        "numeric_transform": loaded.transformer.numeric_transform,
+        "temporal_window_size": (
+            200
+            if loaded.transformer.feature_profile == "temporal_v1"
+            else None
+        ),
     }
 
     run_id = datetime.now(timezone.utc).strftime(

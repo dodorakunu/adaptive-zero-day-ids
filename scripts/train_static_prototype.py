@@ -16,6 +16,9 @@ from src.contracts import TrafficRecord
 from src.ingestion.csv_reader import read_flow_csvs
 from src.ingestion.feature_mapper import FEATURE_COLUMNS, map_flow_record
 
+from src.ingestion.temporal_loader import load_temporal_splits
+
+
 REQUIRED_SPLITS = ("normal_training", "normal_validation", "normal_calibration")
 
 
@@ -97,10 +100,45 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
     parser.add_argument("--artifacts", type=Path, default=Path("artifacts"))
     parser.add_argument("--bundle-id", help="Optional explicit bundle version ID")
+    parser.add_argument(
+        "--numeric-transform",
+        choices=["identity", "log1p"],
+        default="identity",
+        help="Numeric feature transformation method",
+    )
+    parser.add_argument(
+        "--feature-profile",
+        choices=[
+            "baseline",
+            "directional_v1",
+            "temporal_v1",
+        ],
+        default="baseline",
+        help="Feature engineering profile",
+    )
     args = parser.parse_args()
 
     config = load_config(args.config)
-    splits = _load_normal_split_records(args.dataset, args.splits)
+    if args.feature_profile == "temporal_v1":
+
+        temporal_splits = load_temporal_splits(
+            args.dataset,
+            args.splits,
+            REQUIRED_SPLITS,
+        )
+
+        splits = {
+            name: temporal_splits[name]["records"]
+            for name in REQUIRED_SPLITS
+        }
+
+    else:
+
+        splits = _load_normal_split_records(
+            args.dataset,
+            args.splits,
+        )
+        
     loaded = train_initial_bundle(
         splits["normal_training"],
         splits["normal_validation"],
@@ -108,11 +146,16 @@ def main() -> None:
         config=config,
         artifacts_root=args.artifacts,
         bundle_id=args.bundle_id,
+        numeric_transform=args.numeric_transform,
+        feature_profile=args.feature_profile,
     )
+
     print(f"Active bundle: {loaded.bundle.bundle_id}")
     print(f"Model: {loaded.bundle.model_id} (input_dim={loaded.model.input_dim}, latent={loaded.model.latent_dim})")
     print(f"Preprocessing: {loaded.bundle.preprocessing_id}")
     print(f"Threshold: {loaded.bundle.threshold_id} (tau_0={loaded.decider.threshold:.6g})")
+    print(f"Numeric transform: {loaded.transformer.numeric_transform}")
+    print(f"Feature profile: {loaded.transformer.feature_profile}")
 
 
 if __name__ == "__main__":
