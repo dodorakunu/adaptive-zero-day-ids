@@ -1,4 +1,5 @@
-"""Load verified traffic splits with causal temporal features."""
+
+"""Load verified traffic splits in chronological order with optional causal temporal features."""
 
 from collections import defaultdict
 from dataclasses import replace
@@ -49,13 +50,16 @@ def load_temporal_splits(
     split_names,
     *,
     window_size=DEFAULT_WINDOW_SIZE,
+    enrich_temporal: bool = True,
 ):
-
-    """Load and enrich selected splits without sharing window history."""
+    """Load chronological splits with optional causal window features."""
 
     dataset = Path(dataset)
     splits_dir = Path(splits_dir)
     split_names = tuple(split_names)
+
+    if type(enrich_temporal) is not bool:
+        raise ValueError("enrich_temporal must be a boolean")
 
     allowed_splits = (
         *TRAINING_SPLITS,
@@ -263,18 +267,24 @@ def load_temporal_splits(
                 if record.record_id != expected_id:
                     raise ValueError("Record identifier mismatch")
 
-                cleaned = clean_features(record)
-
+                # Preserve flow availability time independently
+                # of the selected feature profile.
                 history = {
                     "record_id": record.record_id,
                     "available_at_us": int(
                         available_times.loc[row_index]
                     ),
-                    **{
+                }
+
+                # Compute temporal input features only when required.
+                if enrich_temporal:
+
+                    cleaned = clean_features(record)
+
+                    history.update({
                         name: cleaned[name]
                         for name in TEMPORAL_BASE_FEATURES
-                    },
-                }
+                    })
 
                 records_by_split[split].append(record)
 
@@ -308,6 +318,42 @@ def load_temporal_splits(
             history_by_split[split]
         ).set_index("record_id")
 
+        # Sort records by flow availability time.
+        order = np.argsort(
+            history_frame["available_at_us"].to_numpy(),
+            kind="stable",
+        )
+
+        # E0/E1 and other non-temporal profiles:
+        # chronological loading without E3 features.
+        if not enrich_temporal:
+
+            results[split] = {
+                "records": [
+                    records_by_split[split][position]
+                    for position in order
+                ],
+                "labels": [
+                    labels_by_split[split][position]
+                    for position in order
+                ],
+                "available_at_us": [
+                    int(
+                        history_frame["available_at_us"]
+                        .iloc[position]
+                    )
+                    for position in order
+                ],
+            }
+
+            print(
+                f"{split}: {len(order):,} chronological records, "
+                f"{duplicates_removed[split]} duplicates removed"
+            )
+
+            continue
+
+        # E3 temporal feature enrichment.
         temporal = compute_causal_window_features(
             history_frame,
             window_size=window_size,
@@ -315,11 +361,6 @@ def load_temporal_splits(
 
         enriched_records = []
         ordered_labels = []
-
-        order = np.argsort(
-            history_frame["available_at_us"].to_numpy(),
-            kind="stable",
-        )
 
         for position in order:
 

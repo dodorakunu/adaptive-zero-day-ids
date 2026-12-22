@@ -6,7 +6,7 @@
     "train_batch_size": 256,
     "max_epochs": 50,
     "early_stopping_patience": 5,
-    "drift_delta": 0.002,
+    "drift_delta": 0.0001,
     "drift_min_records": 1024,
     "replay_buffer_size": 4096,
     "adapt_lr": 0.0001,
