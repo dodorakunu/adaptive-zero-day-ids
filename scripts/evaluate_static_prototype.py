@@ -16,7 +16,7 @@ from src.evaluation.static_evaluator import (
 )
 from src.ingestion.csv_reader import read_flow_csvs
 from src.ingestion.feature_mapper import (
-    FEATURE_COLUMNS,
+    feature_columns_for_profile,
     map_flow_record,
 )
 from src.registry.bundle_store import BundleStore
@@ -221,7 +221,11 @@ def evaluate_bundle(dataset, splits_dir, loaded):
         for split in EVALUATION_SPLITS
     }
 
-    columns = list(FEATURE_COLUMNS)
+    columns = list(
+        feature_columns_for_profile(
+            loaded.transformer.feature_profile
+        )
+    )
     received_at = datetime.now(timezone.utc)
 
     for source, frame in read_flow_csvs(
@@ -273,6 +277,7 @@ def evaluate_bundle(dataset, splits_dir, loaded):
                         seq=int(row_index) + 1,
                         event_time=None,
                         received_at=received_at,
+                        feature_profile=loaded.transformer.feature_profile,
                     )
                     for row_index, *values
                     in chosen.loc[:, columns].itertuples(name=None)

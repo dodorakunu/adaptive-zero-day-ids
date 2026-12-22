@@ -84,6 +84,8 @@ SUPPORTED_FEATURE_PROFILES = (
     "baseline",
     "directional_v1",
     "temporal_v1",
+    "extended_v1",
+    "extended_window_v1",
 )
 
 
@@ -137,6 +139,13 @@ def apply_feature_profile(
             **features,
         }
 
+
+    if feature_profile in (
+        "extended_v1",
+        "extended_window_v1",
+    ):
+        return cleaned
+    
     raise ValueError(
         f"Unsupported feature profile: {feature_profile}"
     )

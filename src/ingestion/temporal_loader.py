@@ -1,4 +1,3 @@
-
 """Load verified traffic splits in chronological order with optional causal temporal features."""
 
 from collections import defaultdict
@@ -12,11 +11,14 @@ import numpy as np
 import pandas as pd
 
 from src.ingestion.csv_reader import read_flow_csvs
+
 from src.ingestion.feature_mapper import (
-    FEATURE_COLUMNS,
+    feature_columns_for_profile,
     map_flow_record,
 )
+
 from src.ingestion.timestamps import parse_capture_time
+
 from src.preprocessing.cleaner import clean_features
 
 from src.preprocessing.temporal_features import (
@@ -40,8 +42,13 @@ EVALUATION_SPLITS = (
 
 
 def sha256(path):
+
     with path.open("rb") as stream:
-        return file_digest(stream, "sha256").hexdigest()
+
+        return file_digest(
+            stream,
+            "sha256",
+        ).hexdigest()
 
 
 def load_temporal_splits(
@@ -51,15 +58,26 @@ def load_temporal_splits(
     *,
     window_size=DEFAULT_WINDOW_SIZE,
     enrich_temporal: bool = True,
+    feature_profile: str = "baseline",
 ):
-    """Load chronological splits with optional causal window features."""
+    """Load chronological splits for the selected feature profile."""
 
     dataset = Path(dataset)
     splits_dir = Path(splits_dir)
     split_names = tuple(split_names)
 
+    # Select raw columns according to the feature profile.
+    columns = list(
+        feature_columns_for_profile(
+            feature_profile
+        )
+    )
+
     if type(enrich_temporal) is not bool:
-        raise ValueError("enrich_temporal must be a boolean")
+
+        raise ValueError(
+            "enrich_temporal must be a boolean"
+        )
 
     allowed_splits = (
         *TRAINING_SPLITS,
@@ -69,9 +87,15 @@ def load_temporal_splits(
     if (
         not split_names
         or len(set(split_names)) != len(split_names)
-        or any(name not in allowed_splits for name in split_names)
+        or any(
+            name not in allowed_splits
+            for name in split_names
+        )
     ):
-        raise ValueError("Invalid temporal split selection")
+
+        raise ValueError(
+            "Invalid temporal split selection"
+        )
 
     manifest = json.loads(
         (splits_dir / "split_manifest.json")
@@ -79,20 +103,34 @@ def load_temporal_splits(
     )
 
     if manifest.get("schema_version") != 1:
-        raise ValueError("Unsupported split manifest version")
+
+        raise ValueError(
+            "Unsupported split manifest version"
+        )
 
     if not dataset.is_file():
-        raise ValueError("Expected a verified dataset archive or file")
+
+        raise ValueError(
+            "Expected a verified dataset archive or file"
+        )
 
     if sha256(dataset) != manifest["input_sha256"]:
-        raise ValueError("Dataset checksum mismatch")
 
-    assignments_path = splits_dir / "split_assignments.csv.gz"
+        raise ValueError(
+            "Dataset checksum mismatch"
+        )
+
+    assignments_path = (
+        splits_dir / "split_assignments.csv.gz"
+    )
 
     if sha256(assignments_path) != manifest["output_sha256"][
         assignments_path.name
     ]:
-        raise ValueError("Assignment checksum mismatch")
+
+        raise ValueError(
+            "Assignment checksum mismatch"
+        )
 
     assignments = pd.read_csv(
         assignments_path,
@@ -110,7 +148,10 @@ def load_temporal_splits(
     ].copy()
 
     if assignments["record_id"].duplicated().any():
-        raise ValueError("Duplicate record identifiers")
+
+        raise ValueError(
+            "Duplicate record identifiers"
+        )
 
     for split in split_names:
 
@@ -121,20 +162,26 @@ def load_temporal_splits(
         expected = manifest["splits"][split]["records"]
 
         if count != expected:
+
             raise ValueError(
                 f"Assignment count mismatch: {split}"
             )
 
     records_by_split = defaultdict(list)
+
     labels_by_split = defaultdict(list)
+
     history_by_split = defaultdict(list)
 
     assigned_counts = defaultdict(int)
+
     duplicates_removed = defaultdict(int)
 
     received_at = datetime.now(timezone.utc)
 
-    needed_sources = set(assignments["source"])
+    needed_sources = set(
+        assignments["source"]
+    )
 
     for source, frame in read_flow_csvs(
         dataset,
@@ -152,6 +199,7 @@ def load_temporal_splits(
             ].copy()
 
             if selected.empty:
+
                 continue
 
             rows = selected[
@@ -163,6 +211,7 @@ def load_temporal_splits(
                 or np.any(rows > len(frame))
                 or len(np.unique(rows)) != len(rows)
             ):
+
                 raise ValueError(
                     f"Invalid row assignments: {source}"
                 )
@@ -190,9 +239,14 @@ def load_temporal_splits(
 
             if (
                 labels.isna().any()
-                or labels.isin(["", "UNKNOWN"]).any()
+                or labels.isin(
+                    ["", "UNKNOWN"]
+                ).any()
             ):
-                raise ValueError("Missing ground-truth label")
+
+                raise ValueError(
+                    "Missing ground-truth label"
+                )
 
             if split in (
                 *TRAINING_SPLITS,
@@ -200,6 +254,7 @@ def load_temporal_splits(
             ):
 
                 if not labels.eq("BENIGN").all():
+
                     raise ValueError(
                         f"Unexpected attack labels: {split}"
                     )
@@ -228,6 +283,7 @@ def load_temporal_splits(
                     dtype="datetime64[us]"
                 ),
             ):
+
                 raise ValueError(
                     f"Timestamp mismatch: {source}"
                 )
@@ -237,8 +293,7 @@ def load_temporal_splits(
                 chosen["Flow Duration"],
             )
 
-            columns = list(FEATURE_COLUMNS)
-
+            # Load the columns required by the selected profile.
             for row_index, *values in chosen.loc[
                 :, columns
             ].itertuples(name=None):
@@ -257,6 +312,7 @@ def load_temporal_splits(
                         row_index
                     ].to_pydatetime(),
                     received_at=received_at,
+                    feature_profile=feature_profile,
                 )
 
                 expected_id = selected_by_row.loc[
@@ -265,10 +321,14 @@ def load_temporal_splits(
                 ]
 
                 if record.record_id != expected_id:
-                    raise ValueError("Record identifier mismatch")
+
+                    raise ValueError(
+                        "Record identifier mismatch"
+                    )
 
                 # Preserve flow availability time independently
                 # of the selected feature profile.
+
                 history = {
                     "record_id": record.record_id,
                     "available_at_us": int(
@@ -276,23 +336,31 @@ def load_temporal_splits(
                     ),
                 }
 
-                # Compute temporal input features only when required.
+                # Compute temporal features only when required.
+
                 if enrich_temporal:
 
-                    cleaned = clean_features(record)
+                    cleaned = clean_features(
+                        record,
+                        feature_profile=feature_profile,
+                    )
 
                     history.update({
                         name: cleaned[name]
                         for name in TEMPORAL_BASE_FEATURES
                     })
 
-                records_by_split[split].append(record)
+                records_by_split[split].append(
+                    record
+                )
 
                 labels_by_split[split].append(
                     str(labels.loc[row_index])
                 )
 
-                history_by_split[split].append(history)
+                history_by_split[split].append(
+                    history
+                )
 
     results = {}
 
@@ -301,6 +369,7 @@ def load_temporal_splits(
         expected = manifest["splits"][split]["records"]
 
         if assigned_counts[split] != expected:
+
             raise ValueError(
                 f"Incomplete split loading: {split}"
             )
@@ -310,6 +379,7 @@ def load_temporal_splits(
         )
 
         if len(records_by_split[split]) != expected_used:
+
             raise ValueError(
                 f"Unexpected record count: {split}"
             )
@@ -319,13 +389,17 @@ def load_temporal_splits(
         ).set_index("record_id")
 
         # Sort records by flow availability time.
+
         order = np.argsort(
-            history_frame["available_at_us"].to_numpy(),
+            history_frame[
+                "available_at_us"
+            ].to_numpy(),
             kind="stable",
         )
 
-        # E0/E1 and other non-temporal profiles:
-        # chronological loading without E3 features.
+        # Non-temporal feature profiles:
+        # chronological loading without E3 rolling-window features.
+
         if not enrich_temporal:
 
             results[split] = {
@@ -339,27 +413,31 @@ def load_temporal_splits(
                 ],
                 "available_at_us": [
                     int(
-                        history_frame["available_at_us"]
-                        .iloc[position]
+                        history_frame[
+                            "available_at_us"
+                        ].iloc[position]
                     )
                     for position in order
                 ],
             }
 
             print(
-                f"{split}: {len(order):,} chronological records, "
+                f"{split}: "
+                f"{len(order):,} chronological records, "
                 f"{duplicates_removed[split]} duplicates removed"
             )
 
             continue
 
         # E3 temporal feature enrichment.
+
         temporal = compute_causal_window_features(
             history_frame,
             window_size=window_size,
         )
 
         enriched_records = []
+
         ordered_labels = []
 
         for position in order:
@@ -367,8 +445,11 @@ def load_temporal_splits(
             record = records_by_split[split][position]
 
             temporal_values = {
-                name: None if pd.isna(value)
-                else float(value)
+                name: (
+                    None
+                    if pd.isna(value)
+                    else float(value)
+                )
                 for name, value in temporal.loc[
                     record.record_id
                 ].items()
@@ -382,7 +463,9 @@ def load_temporal_splits(
                 },
             )
 
-            enriched_records.append(enriched)
+            enriched_records.append(
+                enriched
+            )
 
             ordered_labels.append(
                 labels_by_split[split][position]
@@ -394,7 +477,8 @@ def load_temporal_splits(
         }
 
         print(
-            f"{split}: {len(enriched_records):,} records, "
+            f"{split}: "
+            f"{len(enriched_records):,} records, "
             f"{duplicates_removed[split]} duplicates removed"
         )
 
