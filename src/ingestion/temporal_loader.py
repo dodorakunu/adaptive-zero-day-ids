@@ -1,4 +1,4 @@
-"""Load verified traffic splits in chronological order with optional causal temporal features."""
+"""Load verified traffic splits in chronological order with causal features."""
 
 from collections import defaultdict
 from dataclasses import replace
@@ -28,6 +28,11 @@ from src.preprocessing.temporal_features import (
     compute_causal_window_features,
 )
 
+from src.preprocessing.connection_history import (
+    CONNECTION_HISTORY_FEATURE_NAMES,
+    compute_connection_history_features,
+)
+
 
 TRAINING_SPLITS = (
     "normal_training",
@@ -39,6 +44,15 @@ EVALUATION_SPLITS = (
     "previous_distribution_test",
     "reference_validation",
 )
+
+CONNECTION_HISTORY_PROFILE = "connection_history_v1"
+
+CONNECTION_HISTORY_COLUMNS = {
+    "Source IP": "source_ip",
+    "Destination IP": "destination_ip",
+    "Destination Port": "destination_port",
+    "Protocol": "protocol",
+}
 
 
 def sha256(path):
@@ -63,7 +77,9 @@ def load_temporal_splits(
     """Load chronological splits for the selected feature profile."""
 
     dataset = Path(dataset)
+
     splits_dir = Path(splits_dir)
+
     split_names = tuple(split_names)
 
     # Select raw columns according to the feature profile.
@@ -78,6 +94,16 @@ def load_temporal_splits(
         raise ValueError(
             "enrich_temporal must be a boolean"
         )
+
+    # E6 uses connection history instead of E3 rolling features.
+    use_connection_history = (
+        feature_profile == CONNECTION_HISTORY_PROFILE
+    )
+
+    use_temporal_features = (
+        enrich_temporal
+        and not use_connection_history
+    )
 
     allowed_splits = (
         *TRAINING_SPLITS,
@@ -188,6 +214,20 @@ def load_temporal_splits(
         source_names=needed_sources,
     ):
 
+        # E6 requires additional connection metadata.
+        if use_connection_history:
+
+            missing_columns = set(
+                CONNECTION_HISTORY_COLUMNS
+            ).difference(frame.columns)
+
+            if missing_columns:
+
+                raise ValueError(
+                    f"{source}: missing connection history columns: "
+                    f"{sorted(missing_columns)}"
+                )
+
         source_assignments = assignments.loc[
             assignments["source"] == source
         ]
@@ -288,10 +328,21 @@ def load_temporal_splits(
                     f"Timestamp mismatch: {source}"
                 )
 
+            # Determine when each flow becomes available.
             available_times = compute_availability_us(
                 chosen["Timestamp"],
                 chosen["Flow Duration"],
             )
+
+            # Keep raw connection identifiers separate from model inputs.
+            if use_connection_history:
+
+                connection_metadata = chosen.loc[
+                    :,
+                    list(CONNECTION_HISTORY_COLUMNS),
+                ].rename(
+                    columns=CONNECTION_HISTORY_COLUMNS
+                )
 
             # Load the columns required by the selected profile.
             for row_index, *values in chosen.loc[
@@ -326,9 +377,7 @@ def load_temporal_splits(
                         "Record identifier mismatch"
                     )
 
-                # Preserve flow availability time independently
-                # of the selected feature profile.
-
+                # Preserve availability time for chronological ordering.
                 history = {
                     "record_id": record.record_id,
                     "available_at_us": int(
@@ -336,9 +385,8 @@ def load_temporal_splits(
                     ),
                 }
 
-                # Compute temporal features only when required.
-
-                if enrich_temporal:
+                # E3: rolling-window temporal features.
+                if use_temporal_features:
 
                     cleaned = clean_features(
                         record,
@@ -349,6 +397,15 @@ def load_temporal_splits(
                         name: cleaned[name]
                         for name in TEMPORAL_BASE_FEATURES
                     })
+
+                # E6: connection-history metadata.
+                elif use_connection_history:
+
+                    history.update(
+                        connection_metadata.loc[
+                            row_index
+                        ].to_dict()
+                    )
 
                 records_by_split[split].append(
                     record
@@ -389,7 +446,6 @@ def load_temporal_splits(
         ).set_index("record_id")
 
         # Sort records by flow availability time.
-
         order = np.argsort(
             history_frame[
                 "available_at_us"
@@ -397,10 +453,96 @@ def load_temporal_splits(
             kind="stable",
         )
 
-        # Non-temporal feature profiles:
-        # chronological loading without E3 rolling-window features.
+        ordered_available_times = [
+            int(
+                history_frame["available_at_us"]
+                .iloc[position]
+            )
+            for position in order
+        ]
 
-        if not enrich_temporal:
+        # ---------------------------------------------
+        # E6: Connection-history feature enrichment
+        # ---------------------------------------------
+        if use_connection_history:
+
+            connection_features = (
+                compute_connection_history_features(
+                    history_frame
+                )
+            )
+
+            if not connection_features.index.equals(
+                history_frame.index
+            ):
+
+                raise ValueError(
+                    "Connection history record alignment mismatch"
+                )
+
+            if tuple(connection_features.columns) != (
+                CONNECTION_HISTORY_FEATURE_NAMES
+            ):
+
+                raise ValueError(
+                    "Unexpected connection history features"
+                )
+
+            enriched_records = []
+
+            ordered_labels = []
+
+            for position in order:
+
+                record = records_by_split[split][
+                    position
+                ]
+
+                history_values = {
+                    name: float(value)
+                    for name, value in (
+                        connection_features.loc[
+                            record.record_id
+                        ].items()
+                    )
+                }
+
+                enriched = replace(
+                    record,
+                    raw_features={
+                        **record.raw_features,
+                        **history_values,
+                    },
+                )
+
+                enriched_records.append(
+                    enriched
+                )
+
+                ordered_labels.append(
+                    labels_by_split[split][position]
+                )
+
+            results[split] = {
+                "records": enriched_records,
+                "labels": ordered_labels,
+                "available_at_us": ordered_available_times,
+            }
+
+            print(
+                f"{split}: "
+                f"{len(enriched_records):,} chronological records, "
+                f"{duplicates_removed[split]} duplicates removed, "
+                f"{len(CONNECTION_HISTORY_FEATURE_NAMES)} "
+                f"connection history features"
+            )
+
+            continue
+
+        # ---------------------------------------------
+        # E0, E1, E2, E4: Non-temporal profiles
+        # ---------------------------------------------
+        if not use_temporal_features:
 
             results[split] = {
                 "records": [
@@ -411,14 +553,7 @@ def load_temporal_splits(
                     labels_by_split[split][position]
                     for position in order
                 ],
-                "available_at_us": [
-                    int(
-                        history_frame[
-                            "available_at_us"
-                        ].iloc[position]
-                    )
-                    for position in order
-                ],
+                "available_at_us": ordered_available_times,
             }
 
             print(
@@ -429,8 +564,9 @@ def load_temporal_splits(
 
             continue
 
-        # E3 temporal feature enrichment.
-
+        # ---------------------------------------------
+        # E3: Temporal rolling-window features
+        # ---------------------------------------------
         temporal = compute_causal_window_features(
             history_frame,
             window_size=window_size,

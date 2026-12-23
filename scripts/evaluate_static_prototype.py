@@ -14,80 +14,145 @@ import pandas as pd
 from src.evaluation.static_evaluator import (
     evaluate_static_predictions,
 )
+
 from src.ingestion.csv_reader import read_flow_csvs
+
 from src.ingestion.feature_mapper import (
     feature_columns_for_profile,
     map_flow_record,
 )
+
 from src.registry.bundle_store import BundleStore
 
 from src.evaluation.static_visualizer import (
     generate_visualizations,
 )
 
-from src.ingestion.temporal_loader import load_temporal_splits
+from src.ingestion.temporal_loader import (
+    load_temporal_splits,
+)
+
+from src.preprocessing.temporal_features import (
+    DEFAULT_WINDOW_SIZE,
+)
+
+from src.preprocessing.connection_history import (
+    WINDOW_MINUTES,
+    CONNECTION_HISTORY_FEATURE_NAMES,
+)
+
 
 EVALUATION_SPLITS = (
     "previous_distribution_test",
     "reference_validation",
 )
 
+CHRONOLOGICAL_FEATURE_PROFILES = (
+    "temporal_v1",
+    "connection_history_v1",
+)
+
 CHUNK_SIZE = 20_000
 
 
 def sha256(path):
+
     with path.open("rb") as stream:
-        return file_digest(stream, "sha256").hexdigest()
+
+        return file_digest(
+            stream,
+            "sha256",
+        ).hexdigest()
 
 
 def load_assignments(dataset, splits_dir):
+
     manifest = json.loads(
         (splits_dir / "split_manifest.json")
         .read_text(encoding="utf-8")
     )
 
     if manifest.get("schema_version") != 1:
-        raise ValueError("Unsupported split manifest version")
+
+        raise ValueError(
+            "Unsupported split manifest version"
+        )
 
     if sha256(dataset) != manifest["input_sha256"]:
-        raise ValueError("Dataset checksum mismatch")
 
-    assignments_path = splits_dir / "split_assignments.csv.gz"
+        raise ValueError(
+            "Dataset checksum mismatch"
+        )
+
+    assignments_path = (
+        splits_dir / "split_assignments.csv.gz"
+    )
 
     if sha256(assignments_path) != manifest["output_sha256"][
         assignments_path.name
     ]:
-        raise ValueError("Assignment checksum mismatch")
 
-    assignments = defaultdict(lambda: defaultdict(list))
+        raise ValueError(
+            "Assignment checksum mismatch"
+        )
+
+    assignments = defaultdict(
+        lambda: defaultdict(list)
+    )
 
     for chunk in pd.read_csv(
         assignments_path,
-        usecols=["source", "source_row", "split"],
+        usecols=[
+            "source",
+            "source_row",
+            "split",
+        ],
         chunksize=100_000,
     ):
+
         selected = chunk[
             chunk["split"].isin(EVALUATION_SPLITS)
         ]
 
-        for (split, source), group in selected.groupby(
-            ["split", "source"], sort=False
+        for (
+            split,
+            source,
+        ), group in selected.groupby(
+            ["split", "source"],
+            sort=False,
         ):
+
             assignments[split][source].append(
-                group["source_row"].to_numpy(dtype=np.int64)
+                group["source_row"].to_numpy(
+                    dtype=np.int64
+                )
             )
 
     return assignments
 
-def evaluate_temporal_bundle(dataset, splits_dir, loaded):
 
-    """Evaluate a bundle using causal temporal input features."""
+def evaluate_temporal_bundle(
+    dataset,
+    splits_dir,
+    loaded,
+):
+    """Evaluate E3 and E6 bundles using causal chronological features."""
 
     results = {}
+
     labels_by_split = defaultdict(list)
+
     scores_by_split = defaultdict(list)
 
+    feature_profile = (
+        loaded.transformer.feature_profile
+    )
+
     for split in EVALUATION_SPLITS:
+
+        print(
+            f"\nEvaluating chronological split: {split}"
+        )
 
         started = perf_counter()
 
@@ -95,19 +160,33 @@ def evaluate_temporal_bundle(dataset, splits_dir, loaded):
             dataset,
             splits_dir,
             [split],
+            feature_profile=feature_profile,
+            enrich_temporal=(
+                feature_profile == "temporal_v1"
+            ),
         )[split]
 
-        loading_time = perf_counter() - started
+        loading_time = (
+            perf_counter() - started
+        )
 
         records = temporal["records"]
+
         labels = temporal["labels"]
 
         preprocessing_time = 0.0
+
         inference_time = 0.0
 
-        for start in range(0, len(records), CHUNK_SIZE):
+        for start in range(
+            0,
+            len(records),
+            CHUNK_SIZE,
+        ):
 
-            batch = records[start:start + CHUNK_SIZE]
+            batch = records[
+                start:start + CHUNK_SIZE
+            ]
 
             batch_labels = labels[
                 start:start + CHUNK_SIZE
@@ -126,14 +205,22 @@ def evaluate_temporal_bundle(dataset, splits_dir, loaded):
             )
 
             if errors or len(valid_records) != len(batch):
+
                 raise ValueError(
                     f"Preprocessing rejected records: {errors[:3]}"
                 )
 
-            if [r.record_id for r in valid_records] != [
-                r.record_id for r in batch
+            if [
+                r.record_id
+                for r in valid_records
+            ] != [
+                r.record_id
+                for r in batch
             ]:
-                raise ValueError("Record alignment mismatch")
+
+                raise ValueError(
+                    "Record alignment mismatch"
+                )
 
             started = perf_counter()
 
@@ -147,19 +234,34 @@ def evaluate_temporal_bundle(dataset, splits_dir, loaded):
             )
 
             if len(scores) != len(batch_labels):
+
                 raise ValueError(
                     "Score-label alignment mismatch"
                 )
 
-            labels_by_split[split].extend(batch_labels)
+            labels_by_split[split].extend(
+                batch_labels
+            )
 
             scores_by_split[split].extend(
                 scores.tolist()
             )
 
-        count = len(labels_by_split[split])
+            processed = min(
+                start + CHUNK_SIZE,
+                len(records),
+            )
+
+            print(
+                f"Processed: {processed:,}/{len(records):,}"
+            )
+
+        count = len(
+            labels_by_split[split]
+        )
 
         if count == 0 or count != len(records):
+
             raise ValueError(
                 f"Incomplete temporal evaluation: {split}"
             )
@@ -186,11 +288,25 @@ def evaluate_temporal_bundle(dataset, splits_dir, loaded):
 
         del temporal, records, labels
 
-    return results, labels_by_split, scores_by_split
+    return (
+        results,
+        labels_by_split,
+        scores_by_split,
+    )
 
-def evaluate_bundle(dataset, splits_dir, loaded):
 
-    if loaded.transformer.feature_profile == "temporal_v1":
+def evaluate_bundle(
+    dataset,
+    splits_dir,
+    loaded,
+):
+
+    feature_profile = (
+        loaded.transformer.feature_profile
+    )
+
+    # E3 and E6 require chronological feature enrichment.
+    if feature_profile in CHRONOLOGICAL_FEATURE_PROFILES:
 
         return evaluate_temporal_bundle(
             dataset,
@@ -198,7 +314,11 @@ def evaluate_bundle(dataset, splits_dir, loaded):
             loaded,
         )
 
-    assignments = load_assignments(dataset, splits_dir)
+    # E0, E1, E2, E4-A and E4-B.
+    assignments = load_assignments(
+        dataset,
+        splits_dir,
+    )
 
     needed_sources = {
         source
@@ -207,9 +327,11 @@ def evaluate_bundle(dataset, splits_dir, loaded):
     }
 
     labels_by_split = defaultdict(list)
+
     scores_by_split = defaultdict(list)
 
     preprocessing_times = defaultdict(float)
+
     inference_times = defaultdict(float)
 
     expected_counts = {
@@ -223,34 +345,60 @@ def evaluate_bundle(dataset, splits_dir, loaded):
 
     columns = list(
         feature_columns_for_profile(
-            loaded.transformer.feature_profile
+            feature_profile
         )
     )
-    received_at = datetime.now(timezone.utc)
+
+    received_at = datetime.now(
+        timezone.utc
+    )
 
     for source, frame in read_flow_csvs(
-        dataset, source_names=needed_sources
+        dataset,
+        source_names=needed_sources,
     ):
+
         for split in EVALUATION_SPLITS:
-            chunks = assignments[split].get(source)
+
+            chunks = assignments[split].get(
+                source
+            )
 
             if not chunks:
+
                 continue
 
-            row_numbers = np.concatenate(chunks)
+            row_numbers = np.concatenate(
+                chunks
+            )
 
             if (
                 np.any(row_numbers < 1)
                 or np.any(row_numbers > len(frame))
                 or len(np.unique(row_numbers)) != len(row_numbers)
             ):
-                raise ValueError("Invalid split row assignments")
 
-            print(f"Evaluating {split}: {source}")
+                raise ValueError(
+                    "Invalid split row assignments"
+                )
 
-            for start in range(0, len(row_numbers), CHUNK_SIZE):
-                rows = row_numbers[start:start + CHUNK_SIZE]
-                chosen = frame.iloc[rows - 1]
+            print(
+                f"Evaluating {split}: {source}"
+            )
+
+            for start in range(
+                0,
+                len(row_numbers),
+                CHUNK_SIZE,
+            ):
+
+                rows = row_numbers[
+                    start:start + CHUNK_SIZE
+                ]
+
+                chosen = frame.iloc[
+                    rows - 1
+                ]
 
                 labels = (
                     chosen["Label"]
@@ -260,27 +408,39 @@ def evaluate_bundle(dataset, splits_dir, loaded):
                 )
 
                 if labels.isna().any():
-                    raise ValueError("Missing ground-truth label")
+
+                    raise ValueError(
+                        "Missing ground-truth label"
+                    )
 
                 if (
                     split == "previous_distribution_test"
                     and not labels.eq("BENIGN").all()
                 ):
+
                     raise ValueError(
                         "Previous distribution test contains attacks"
                     )
 
                 records = [
                     map_flow_record(
-                        dict(zip(columns, values, strict=True)),
+                        dict(
+                            zip(
+                                columns,
+                                values,
+                                strict=True,
+                            )
+                        ),
                         source_id=source,
                         seq=int(row_index) + 1,
                         event_time=None,
                         received_at=received_at,
-                        feature_profile=loaded.transformer.feature_profile,
+                        feature_profile=feature_profile,
                     )
                     for row_index, *values
-                    in chosen.loc[:, columns].itertuples(name=None)
+                    in chosen.loc[
+                        :, columns
+                    ].itertuples(name=None)
                 ]
 
                 started = perf_counter()
@@ -295,20 +455,32 @@ def evaluate_bundle(dataset, splits_dir, loaded):
                     perf_counter() - started
                 )
 
-                if errors or len(valid_records) != len(records):
+                if (
+                    errors
+                    or len(valid_records) != len(records)
+                ):
+
                     raise ValueError(
                         f"Preprocessing rejected records: {errors[:3]}"
                     )
 
-                if [r.record_id for r in valid_records] != [
-                    r.record_id for r in records
+                if [
+                    r.record_id
+                    for r in valid_records
+                ] != [
+                    r.record_id
+                    for r in records
                 ]:
-                    raise ValueError("Record alignment mismatch")
+
+                    raise ValueError(
+                        "Record alignment mismatch"
+                    )
 
                 started = perf_counter()
 
                 scores = loaded.scorer.score_batch(
-                    matrix, batch_size=1024
+                    matrix,
+                    batch_size=1024,
                 )
 
                 inference_times[split] += (
@@ -316,18 +488,35 @@ def evaluate_bundle(dataset, splits_dir, loaded):
                 )
 
                 if len(scores) != len(labels):
-                    raise ValueError("Score-label alignment mismatch")
 
-                labels_by_split[split].extend(labels.tolist())
-                scores_by_split[split].extend(scores.tolist())
+                    raise ValueError(
+                        "Score-label alignment mismatch"
+                    )
+
+                labels_by_split[split].extend(
+                    labels.tolist()
+                )
+
+                scores_by_split[split].extend(
+                    scores.tolist()
+                )
 
     results = {}
 
     for split in EVALUATION_SPLITS:
-        count = len(labels_by_split[split])
 
-        if count == 0 or count != expected_counts[split]:
-            raise ValueError(f"Incomplete evaluation: {split}")
+        count = len(
+            labels_by_split[split]
+        )
+
+        if (
+            count == 0
+            or count != expected_counts[split]
+        ):
+
+            raise ValueError(
+                f"Incomplete evaluation: {split}"
+            )
 
         metrics = evaluate_static_predictions(
             labels_by_split[split],
@@ -345,11 +534,18 @@ def evaluate_bundle(dataset, splits_dir, loaded):
 
         results[split] = metrics
 
-    return results, labels_by_split, scores_by_split
+    return (
+        results,
+        labels_by_split,
+        scores_by_split,
+    )
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+
+    parser = argparse.ArgumentParser(
+        description=__doc__
+    )
 
     parser.add_argument(
         "--dataset",
@@ -362,7 +558,9 @@ def main():
     parser.add_argument(
         "--splits",
         type=Path,
-        default=Path("data/manifests/cicids2017"),
+        default=Path(
+            "data/manifests/cicids2017"
+        ),
     )
 
     parser.add_argument(
@@ -371,43 +569,114 @@ def main():
         default=Path("artifacts"),
     )
 
-    parser.add_argument("--bundle-id")
+    parser.add_argument(
+        "--bundle-id"
+    )
 
     args = parser.parse_args()
 
-    store = BundleStore(args.artifacts)
+    store = BundleStore(
+        args.artifacts
+    )
 
     if args.bundle_id:
-        loaded = store.load_bundle(args.bundle_id)
+
+        loaded = store.load_bundle(
+            args.bundle_id
+        )
+
     else:
+
         loaded = store.load_active_bundle()
 
-    print(f"Bundle: {loaded.bundle.bundle_id}")
-    print(f"Threshold: {loaded.decider.threshold}")
+    feature_profile = (
+        loaded.transformer.feature_profile
+    )
 
-    results, labels_by_split, scores_by_split = evaluate_bundle(
-        args.dataset, args.splits, loaded
+    print("\nEVALUATION CONFIGURATION")
+    print("-" * 60)
+
+    print(
+        f"Bundle: {loaded.bundle.bundle_id}"
+    )
+
+    print(
+        f"Threshold: {loaded.decider.threshold}"
+    )
+
+    print(
+        f"Feature profile: {feature_profile}"
+    )
+
+    print(
+        f"Numeric transform: "
+        f"{loaded.transformer.numeric_transform}"
+    )
+
+    print(
+        f"Input dimension: {loaded.model.input_dim}"
+    )
+
+    results, labels_by_split, scores_by_split = (
+        evaluate_bundle(
+            args.dataset,
+            args.splits,
+            loaded,
+        )
     )
 
     report = {
         "bundle_id": loaded.bundle.bundle_id,
+
         "model_id": loaded.bundle.model_id,
-        "preprocessing_id": loaded.bundle.preprocessing_id,
+
+        "preprocessing_id": (
+            loaded.bundle.preprocessing_id
+        ),
+
         "threshold_id": loaded.bundle.threshold_id,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+
+        "created_at": (
+            datetime.now(timezone.utc).isoformat()
+        ),
+
         "device": "cpu",
+
         "inference_batch_size": 1024,
+
         "results": results,
-        "feature_profile": loaded.transformer.feature_profile,
-        "numeric_transform": loaded.transformer.numeric_transform,
+
+        "feature_profile": feature_profile,
+
+        "numeric_transform": (
+            loaded.transformer.numeric_transform
+        ),
+
         "temporal_window_size": (
-            200
-            if loaded.transformer.feature_profile == "temporal_v1"
+            DEFAULT_WINDOW_SIZE
+            if feature_profile == "temporal_v1"
             else None
         ),
     }
 
-    run_id = datetime.now(timezone.utc).strftime(
+    # Additional metadata for the E6 experiment.
+    if feature_profile == "connection_history_v1":
+
+        report["connection_history_windows_minutes"] = (
+            list(WINDOW_MINUTES)
+        )
+
+        report["connection_history_features"] = (
+            list(CONNECTION_HISTORY_FEATURE_NAMES)
+        )
+
+        report["connection_history_policy"] = (
+            "completed_availability_minute_v1"
+        )
+
+    run_id = datetime.now(
+        timezone.utc
+    ).strftime(
         "%Y%m%dT%H%M%S%fZ"
     )
 
@@ -417,17 +686,31 @@ def main():
         / run_id
     )
 
-    output_dir.mkdir(parents=True, exist_ok=False)
+    output_dir.mkdir(
+        parents=True,
+        exist_ok=False,
+    )
 
-    output_path = output_dir / "metrics.json"
+    output_path = (
+        output_dir / "metrics.json"
+    )
 
     output_path.write_text(
-        json.dumps(report, indent=4, allow_nan=False),
+        json.dumps(
+            report,
+            indent=4,
+            allow_nan=False,
+        ),
         encoding="utf-8",
     )
 
     for split in EVALUATION_SPLITS:
-        split_dir = output_dir / "figures" / split
+
+        split_dir = (
+            output_dir
+            / "figures"
+            / split
+        )
 
         generate_visualizations(
             labels_by_split[split],
@@ -445,11 +728,26 @@ def main():
             compression="gzip",
         )
 
-        print(f"Visualizations saved: {split_dir}")
-    
-    print(json.dumps(report, indent=4, allow_nan=False))
-    print(f"\nResults saved to: {output_path}")
+        print(
+            f"Visualizations saved: {split_dir}"
+        )
+
+    print("\nEVALUATION RESULTS")
+    print("-" * 60)
+
+    print(
+        json.dumps(
+            report,
+            indent=4,
+            allow_nan=False,
+        )
+    )
+
+    print(
+        f"\nResults saved to: {output_path}"
+    )
 
 
 if __name__ == "__main__":
+
     main()

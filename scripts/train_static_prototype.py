@@ -42,6 +42,11 @@ REQUIRED_SPLITS = (
     "normal_calibration",
 )
 
+CHRONOLOGICAL_FEATURE_PROFILES = (
+    "temporal_v1",
+    "connection_history_v1",
+)
+
 
 def _sha256(path: Path) -> str:
 
@@ -318,16 +323,17 @@ def main() -> None:
 
     print("\nLoading normal training splits...")
 
-    # E3 requires causal rolling-window features.
-
-    if args.feature_profile == "temporal_v1":
+    # E3 and E6 require chronological feature enrichment.
+    if args.feature_profile in CHRONOLOGICAL_FEATURE_PROFILES:
 
         temporal_splits = load_temporal_splits(
             args.dataset,
             args.splits,
             REQUIRED_SPLITS,
             feature_profile=args.feature_profile,
-            enrich_temporal=True,
+            enrich_temporal=(
+                args.feature_profile == "temporal_v1"
+            ),
         )
 
         splits = {
@@ -338,7 +344,6 @@ def main() -> None:
     else:
 
         # E0, E1, E2, E4-A and E4-B.
-
         splits = _load_normal_split_records(
             args.dataset,
             args.splits,

@@ -39,6 +39,13 @@ from src.preprocessing.temporal_features import (
     TEMPORAL_FEATURE_NAMES,
 )
 
+from src.preprocessing.connection_history import (
+    CONNECTION_HISTORY_FEATURE_NAMES,
+    HISTORY_GROUPS,
+    WINDOW_MINUTES,
+    MINUTE_US,
+)
+
 
 ARTIFACT_VERSION = 1
 
@@ -57,11 +64,8 @@ def apply_numeric_transform(values, method):
         return values
 
     if method == "log1p":
-
         if np.any(values < 0):
-            raise ValueError(
-                "Log1p requires non-negative values"
-            )
+            raise ValueError("Log1p requires non-negative values")
 
         return np.log1p(values)
 
@@ -81,9 +85,7 @@ def data_dictionary_sha256(
         "numeric_columns": NUMERIC_COLUMNS,
         "protocol_numbers": {
             str(code): name
-            for code, name in sorted(
-                PROTOCOL_NUMBERS.items()
-            )
+            for code, name in sorted(PROTOCOL_NUMBERS.items())
         },
     }
 
@@ -91,18 +93,27 @@ def data_dictionary_sha256(
         "extended_v1",
         "extended_window_v1",
     ):
-
         payload["feature_profile"] = feature_profile
 
         payload["extended_feature_columns"] = (
-            feature_columns_for_profile(
-                feature_profile
-            )
+            feature_columns_for_profile(feature_profile)
         )
 
         payload["extended_cleaning_policy"] = (
             "negative_to_missing_v1"
         )
+
+    elif feature_profile == "connection_history_v1":
+
+        payload["feature_profile"] = feature_profile
+
+        payload["connection_history"] = {
+            "feature_names": CONNECTION_HISTORY_FEATURE_NAMES,
+            "group_keys": HISTORY_GROUPS,
+            "window_minutes": WINDOW_MINUTES,
+            "minute_us": MINUTE_US,
+            "history_policy": "completed_availability_minute_v1",
+        }
 
     encoded = json.dumps(
         payload,
@@ -138,9 +149,7 @@ def _encode_protocol_matrix(
         for index, category in enumerate(categories)
     }
 
-    unknown_index = index_by_category[
-        UNKNOWN_CATEGORY
-    ]
+    unknown_index = index_by_category[UNKNOWN_CATEGORY]
 
     encoded = np.zeros(
         (len(protocols), len(categories)),
@@ -151,10 +160,7 @@ def _encode_protocol_matrix(
 
         encoded[
             row_index,
-            index_by_category.get(
-                value,
-                unknown_index,
-            )
+            index_by_category.get(value, unknown_index),
         ] = 1.0
 
     return encoded
@@ -173,13 +179,11 @@ def fit_preprocessing_from_cleaned(
     """Fit numeric imputation/scaling, protocol mapping, and XAI reference medians."""
 
     if feature_profile not in SUPPORTED_FEATURE_PROFILES:
-
         raise ValueError(
             f"Unsupported feature profile: {feature_profile}"
         )
 
     if len(protocols) != len(numeric_matrix):
-
         raise ValueError(
             "Protocol sequence length must match numeric matrix rows"
         )
@@ -189,16 +193,12 @@ def fit_preprocessing_from_cleaned(
         numeric_transform,
     )
 
-    fitted_numeric, dropped_numeric = (
-        fit_numeric_parameters(
-            numeric_matrix,
-            numeric_names,
-        )
+    fitted_numeric, dropped_numeric = fit_numeric_parameters(
+        numeric_matrix,
+        numeric_names,
     )
 
-    numeric_feature_order = list(
-        fitted_numeric
-    )
+    numeric_feature_order = list(fitted_numeric)
 
     observed_protocols = sorted({
         value
@@ -237,14 +237,9 @@ def fit_preprocessing_from_cleaned(
         "protocol": encoded_protocol_names,
     }
 
-    # Build the transformed training matrix to derive
-    # the SDD 4.6 median baseline vector b.
-
     name_to_col = {
         name: idx
-        for idx, name in enumerate(
-            numeric_names
-        )
+        for idx, name in enumerate(numeric_names)
     }
 
     transformed_numeric = np.empty(
@@ -255,12 +250,11 @@ def fit_preprocessing_from_cleaned(
         dtype=np.float32,
     )
 
-    for out_idx, name in enumerate(
-        numeric_feature_order
-    ):
+    for out_idx, name in enumerate(numeric_feature_order):
 
         col = numeric_matrix[
-            :, name_to_col[name]
+            :,
+            name_to_col[name],
         ]
 
         stats = fitted_numeric[name]
@@ -272,15 +266,12 @@ def fit_preprocessing_from_cleaned(
         )
 
         transformed_numeric[:, out_idx] = (
-            (imputed - stats["mean"])
-            / stats["scale"]
+            (imputed - stats["mean"]) / stats["scale"]
         ).astype(np.float32)
 
-    transformed_protocol = (
-        _encode_protocol_matrix(
-            protocols,
-            categories,
-        )
+    transformed_protocol = _encode_protocol_matrix(
+        protocols,
+        categories,
     )
 
     transformed = np.hstack([
@@ -290,10 +281,7 @@ def fit_preprocessing_from_cleaned(
 
     reference_median = [
         float(value)
-        for value in np.median(
-            transformed,
-            axis=0,
-        )
+        for value in np.median(transformed, axis=0)
     ]
 
     dictionary_digest = data_dictionary_sha256(
@@ -313,16 +301,10 @@ def fit_preprocessing_from_cleaned(
     }
 
     if numeric_transform != "identity":
-
-        core["numeric_transform"] = (
-            numeric_transform
-        )
+        core["numeric_transform"] = numeric_transform
 
     if feature_profile != "baseline":
-
-        core["feature_profile"] = (
-            feature_profile
-        )
+        core["feature_profile"] = feature_profile
 
     return {
         "preprocessing_id": _preprocessing_id(core),
@@ -340,14 +322,11 @@ def fit_preprocessing_records(
     """Clean and fit preprocessing parameters from TrafficRecord instances."""
 
     if feature_profile not in SUPPORTED_FEATURE_PROFILES:
-
         raise ValueError(
             f"Unsupported feature profile: {feature_profile}"
         )
 
-    numeric_names = tuple(
-        NUMERIC_COLUMNS.values()
-    )
+    numeric_names = tuple(NUMERIC_COLUMNS.values())
 
     if feature_profile == "directional_v1":
 
@@ -377,11 +356,15 @@ def fit_preprocessing_records(
             *EXTENDED_WINDOW_NUMERIC_COLUMNS.values(),
         )
 
+    elif feature_profile == "connection_history_v1":
+
+        numeric_names = (
+            *numeric_names,
+            *CONNECTION_HISTORY_FEATURE_NAMES,
+        )
+
     matrix = np.empty(
-        (
-            len(records),
-            len(numeric_names),
-        ),
+        (len(records), len(numeric_names)),
         dtype=np.float64,
     )
 
@@ -428,7 +411,6 @@ def fit_preprocessing_records(
         used += 1
 
     if used == 0:
-
         raise ValueError(
             "No valid training records available after cleaning"
         )
@@ -487,13 +469,13 @@ class FeatureTransformer:
             self._parameters["numeric_feature_order"]
         )
 
-        self._numeric_params: dict[
-            str, dict[str, Any]
-        ] = self._parameters["numeric_parameters"]
+        self._numeric_params: dict[str, dict[str, Any]] = (
+            self._parameters["numeric_parameters"]
+        )
 
-        protocol_spec = self._parameters[
-            "categorical_parameters"
-        ]["protocol"]
+        protocol_spec = (
+            self._parameters["categorical_parameters"]["protocol"]
+        )
 
         self._protocol_categories: tuple[str, ...] = tuple(
             protocol_spec["categories"]
@@ -516,13 +498,11 @@ class FeatureTransformer:
             self._parameters["feature_order"]
         )
 
-        self.feature_groups: dict[
-            str, tuple[str, ...]
-        ] = {
+        self.feature_groups: dict[str, tuple[str, ...]] = {
             group: tuple(cols)
-            for group, cols in self._parameters[
-                "feature_groups"
-            ].items()
+            for group, cols in (
+                self._parameters["feature_groups"].items()
+            )
         }
 
         self._reference_vector: NDArray[np.float32] = (
@@ -532,9 +512,7 @@ class FeatureTransformer:
             )
         )
 
-        self._reference_vector.setflags(
-            write=False
-        )
+        self._reference_vector.setflags(write=False)
 
         self._medians = np.array(
             [
@@ -566,22 +544,14 @@ class FeatureTransformer:
     ) -> None:
 
         if (
-            parameters.get(
-                "feature_profile",
-                "baseline",
-            )
+            parameters.get("feature_profile", "baseline")
             not in SUPPORTED_FEATURE_PROFILES
         ):
-
             raise ValueError(
                 "Unsupported feature profile"
             )
 
-        if (
-            parameters.get("artifact_version")
-            != ARTIFACT_VERSION
-        ):
-
+        if parameters.get("artifact_version") != ARTIFACT_VERSION:
             raise ValueError(
                 "Unsupported preprocessing artifact version"
             )
@@ -590,7 +560,6 @@ class FeatureTransformer:
             parameters.get("feature_schema_version")
             != SCHEMA_VERSION
         ):
-
             raise ValueError(
                 f"Preprocessing schema mismatch: "
                 f"expected {SCHEMA_VERSION!r}, "
@@ -598,35 +567,23 @@ class FeatureTransformer:
             )
 
         if (
-            parameters.get(
-                "numeric_transform",
-                "identity",
-            )
+            parameters.get("numeric_transform", "identity")
             not in SUPPORTED_NUMERIC_TRANSFORMS
         ):
-
             raise ValueError(
                 "Unsupported numeric transform"
             )
 
         expected_dict_hash = data_dictionary_sha256(
-            parameters.get(
-                "feature_profile",
-                "baseline",
-            )
+            parameters.get("feature_profile", "baseline")
         )
 
-        if (
-            parameters.get("dictionary_sha256")
-            != expected_dict_hash
-        ):
-
+        if parameters.get("dictionary_sha256") != expected_dict_hash:
             raise ValueError(
                 "Preprocessing data dictionary SHA-256 mismatch"
             )
 
         if not parameters.get("preprocessing_id"):
-
             raise ValueError(
                 "Missing preprocessing_id"
             )
@@ -641,12 +598,8 @@ class FeatureTransformer:
 
         if (
             not numeric_order
-            or not isinstance(
-                numeric_params,
-                Mapping,
-            )
+            or not isinstance(numeric_params, Mapping)
         ):
-
             raise ValueError(
                 "Missing numeric preprocessing parameters"
             )
@@ -656,7 +609,6 @@ class FeatureTransformer:
             stats = numeric_params.get(name)
 
             if not isinstance(stats, Mapping):
-
                 raise ValueError(
                     f"Missing numeric statistics for {name}"
                 )
@@ -670,20 +622,15 @@ class FeatureTransformer:
                 val = stats.get(field)
 
                 if (
-                    not isinstance(
-                        val,
-                        (int, float),
-                    )
+                    not isinstance(val, (int, float))
                     or isinstance(val, bool)
                     or not isfinite(val)
                 ):
-
                     raise ValueError(
                         f"Invalid {field} for feature {name}"
                     )
 
             if stats["scale"] <= 0:
-
                 raise ValueError(
                     f"Non-positive scale for feature {name}"
                 )
@@ -696,16 +643,13 @@ class FeatureTransformer:
             not isinstance(categorical, Mapping)
             or "protocol" not in categorical
         ):
-
             raise ValueError(
                 "Missing protocol categorical encoding parameters"
             )
 
         protocol_spec = categorical["protocol"]
 
-        categories = protocol_spec.get(
-            "categories"
-        )
+        categories = protocol_spec.get("categories")
 
         unknown_cat = protocol_spec.get(
             "unknown_category"
@@ -723,7 +667,6 @@ class FeatureTransformer:
                 for c in categories
             ]
         ):
-
             raise ValueError(
                 "Invalid protocol categorical specification"
             )
@@ -733,16 +676,13 @@ class FeatureTransformer:
             *encoded_features,
         ]
 
-        if list(
-            parameters.get(
-                "feature_order",
-                [],
-            )
-        ) != expected_order:
-
+        if (
+            list(parameters.get("feature_order", []))
+            != expected_order
+        ):
             raise ValueError(
-                "feature_order does not match "
-                "numeric and categorical specifications"
+                "feature_order does not match numeric "
+                "and categorical specifications"
             )
 
         reference = parameters.get(
@@ -753,7 +693,6 @@ class FeatureTransformer:
             not isinstance(reference, Sequence)
             or len(reference) != len(expected_order)
         ):
-
             raise ValueError(
                 "reference_median length does not match feature_order"
             )
@@ -764,7 +703,6 @@ class FeatureTransformer:
             and isfinite(v)
             for v in reference
         ):
-
             raise ValueError(
                 "reference_median contains non-finite values"
             )
@@ -789,9 +727,7 @@ class FeatureTransformer:
         return len(self.feature_names)
 
     @property
-    def reference_vector(
-        self,
-    ) -> NDArray[np.float32]:
+    def reference_vector(self) -> NDArray[np.float32]:
 
         return self._reference_vector
 
@@ -806,9 +742,7 @@ class FeatureTransformer:
 
     def transform_cleaned(
         self,
-        cleaned: Mapping[
-            str, float | str | None
-        ],
+        cleaned: Mapping[str, float | str | None],
         *,
         temporal_values=None,
     ) -> NDArray[np.float32]:
@@ -829,8 +763,6 @@ class FeatureTransformer:
             dtype=np.float64,
         )
 
-        # Apply numeric transformation exactly once.
-
         raw_num = apply_numeric_transform(
             raw_num,
             self.numeric_transform,
@@ -843,8 +775,7 @@ class FeatureTransformer:
         )
 
         scaled = (
-            (imputed - self._means)
-            / self._scales
+            (imputed - self._means) / self._scales
         ).astype(np.float32)
 
         protocol_vec = np.zeros(
@@ -875,9 +806,9 @@ class FeatureTransformer:
         )
 
         if not np.isfinite(values).all():
-
             raise ValueError(
-                "Transformed feature vector contains non-finite values"
+                "Transformed feature vector contains "
+                "non-finite values"
             )
 
         return values
@@ -1028,8 +959,6 @@ class FeatureTransformer:
             dtype=np.float64,
         )
 
-        # Apply numeric transformation exactly once.
-
         raw_num = apply_numeric_transform(
             raw_num,
             self.numeric_transform,
@@ -1042,8 +971,7 @@ class FeatureTransformer:
         )
 
         scaled = (
-            (imputed - self._means)
-            / self._scales
+            (imputed - self._means) / self._scales
         ).astype(np.float32)
 
         proto_matrix = np.zeros(
@@ -1068,9 +996,9 @@ class FeatureTransformer:
         )
 
         if not np.isfinite(matrix).all():
-
             raise ValueError(
-                "Transformed batch matrix contains non-finite values"
+                "Transformed batch matrix contains "
+                "non-finite values"
             )
 
         return matrix, valid_records, errors

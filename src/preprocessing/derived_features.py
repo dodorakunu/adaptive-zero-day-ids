@@ -6,6 +6,10 @@ from src.preprocessing.temporal_features import (
     TEMPORAL_FEATURE_NAMES,
 )
 
+from src.preprocessing.connection_history import (
+    CONNECTION_HISTORY_FEATURE_NAMES,
+)
+
 DERIVED_FEATURE_NAMES = (
     "bwd_packet_fraction",
     "bwd_byte_fraction",
@@ -86,8 +90,8 @@ SUPPORTED_FEATURE_PROFILES = (
     "temporal_v1",
     "extended_v1",
     "extended_window_v1",
+    "connection_history_v1",
 )
-
 
 def apply_feature_profile(
     cleaned,
@@ -145,6 +149,59 @@ def apply_feature_profile(
         "extended_window_v1",
     ):
         return cleaned
+
+    if feature_profile == "connection_history_v1":
+
+        if temporal_values is None:
+
+            raise ValueError(
+                "Connection history features are required"
+            )
+
+        features = {}
+
+        for name in CONNECTION_HISTORY_FEATURE_NAMES:
+
+            if name not in temporal_values:
+
+                raise ValueError(
+                    f"Missing connection history feature: {name}"
+                )
+
+            value = temporal_values[name]
+
+            if isinstance(value, bool) or value is None:
+
+                raise ValueError(
+                    f"Invalid connection history feature: {name}"
+                )
+
+            try:
+
+                value = float(value)
+
+            except (TypeError, ValueError, OverflowError) as error:
+
+                raise ValueError(
+                    f"Invalid connection history feature: {name}"
+                ) from error
+
+            if (
+                not isfinite(value)
+                or value < 0
+                or not value.is_integer()
+            ):
+
+                raise ValueError(
+                    f"Invalid connection history feature: {name}"
+                )
+
+            features[name] = value
+
+        return {
+            **cleaned,
+            **features,
+        }
     
     raise ValueError(
         f"Unsupported feature profile: {feature_profile}"

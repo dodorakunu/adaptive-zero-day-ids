@@ -38,7 +38,6 @@ EXTENDED_WINDOW_NUMERIC_COLUMNS = {
     "Init_Win_bytes_backward": "init_win_bytes_backward",
 }
 
-
 def feature_columns_for_profile(
     feature_profile: str = "baseline",
 ) -> dict[str, str]:
@@ -48,6 +47,7 @@ def feature_columns_for_profile(
         "baseline",
         "directional_v1",
         "temporal_v1",
+        "connection_history_v1",
     ):
         return dict(FEATURE_COLUMNS)
 
@@ -66,7 +66,6 @@ def feature_columns_for_profile(
     raise ValueError(
         f"Unsupported feature profile: {feature_profile}"
     )
-
 
 def map_flow_record(
     row: Mapping[str, Any],
