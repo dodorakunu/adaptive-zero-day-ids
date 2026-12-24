@@ -15,4 +15,7 @@ __pycache__/
 results/static_evaluation/
 results/drift_evaluation/
 results/threshold_evaluation/
+results/adaptation_evaluation/
+results/exports/
 artifacts/experiments/
+/artifacts/telemetry/
