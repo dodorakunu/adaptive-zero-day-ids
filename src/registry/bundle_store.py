@@ -150,8 +150,12 @@ class BundleStore:
         digest = sha256(raw).hexdigest()
 
         if version_dir.exists():
-            if target.is_file() and _sha256_file(target) == digest:
-                return threshold_id, target, digest
+            if target.is_file():
+                existing = json.loads(target.read_text(encoding="utf-8"))
+                existing_core = {k: v for k, v in existing.items() if k != "created_at"}
+                incoming_core = {k: v for k, v in decider.to_dict().items() if k != "created_at"}
+                if existing_core == incoming_core:
+                    return threshold_id, target, _sha256_file(target)
             raise FileExistsError(f"Threshold version already exists with different content: {threshold_id}")
 
         self.thresholds_dir.mkdir(parents=True, exist_ok=True)
@@ -331,7 +335,9 @@ class BundleStore:
         history: list[str] = list(existing.get("history", [])) if existing else []
         previous_active = existing.get("active_bundle_id") if existing else None
         if previous_active and previous_active != bundle_id:
+            history = [entry for entry in history if entry != previous_active]
             history.append(previous_active)
+        history = [entry for entry in history if entry != bundle_id]
 
         pointer = {
             "active_bundle_id": bundle_id,

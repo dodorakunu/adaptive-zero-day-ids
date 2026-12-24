@@ -1,3 +1,4 @@
+
 """Central configuration loading and validation."""
 
 import json
@@ -50,6 +51,10 @@ def validate_config(config: dict[str, Any]) -> None:
         "drift_delta",
         "threshold_quantile",
         "threshold_smoothing_alpha",
+        "threshold_window_size",
+        "threshold_min_samples",
+        "threshold_min_confidence_ratio",
+        "threshold_max_anomaly_ratio",
         "seed",
     }
 
@@ -80,6 +85,8 @@ def validate_config(config: dict[str, Any]) -> None:
         "replay_buffer_size",
         "adapt_max_epochs",
         "ig_steps",
+        "threshold_window_size",
+        "threshold_min_samples",
     )
 
     for key in integer_fields:
@@ -109,6 +116,8 @@ def validate_config(config: dict[str, Any]) -> None:
         "drift_delta",
         "threshold_quantile",
         "threshold_smoothing_alpha",
+        "threshold_min_confidence_ratio",
+        "threshold_max_anomaly_ratio",
     )
 
     for key in probability_fields:
@@ -120,6 +129,16 @@ def validate_config(config: dict[str, Any]) -> None:
             raise ValueError(
                 f"{key} must be between 0 and 1."
             )
+
+    # Adaptive threshold window consistency
+    if (
+        config["threshold_min_samples"]
+        > config["threshold_window_size"]
+    ):
+        raise ValueError(
+            "threshold_min_samples cannot exceed "
+            "threshold_window_size."
+        )
 
     seed = config.get("seed")
 

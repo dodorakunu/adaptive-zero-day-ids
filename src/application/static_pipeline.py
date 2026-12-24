@@ -39,13 +39,19 @@ def train_initial_bundle(
     model_id: str | None = None,
     bundle_id: str | None = None,
     training_split: str = "normal_training",
+    numeric_transform: str = "identity",
+    feature_profile: str = "baseline",
 ) -> LoadedBundle:
     """Run SDD 7.2 end-to-end training: fit M02 -> train M03 -> calibrate M06 -> activate M10."""
     validate_config(dict(config))
     if not train_records or not val_records or not cal_records:
         raise ValueError("train_records, val_records, and cal_records must all be non-empty")
 
-    prep_artifact, train_rejections = fit_preprocessing_records(train_records)
+    prep_artifact, train_rejections = fit_preprocessing_records(
+        train_records,
+        numeric_transform=numeric_transform,
+        feature_profile=feature_profile,
+    )
     transformer = FeatureTransformer(prep_artifact)
 
     train_matrix, _, _ = transformer.transform_batch_matrix(train_records)
