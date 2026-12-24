@@ -1,0 +1,17 @@
+{
+  "experiment_id": "e6_connection_history_k4",
+  "feature_profile": "connection_history_v1",
+  "numeric_transform": "log1p",
+  "architecture": {
+    "hidden_dims": [64, 32],
+    "latent_dim": 4
+  },
+  "base_config": "config/default.json",
+  "allowed_splits": [
+    "normal_training",
+    "normal_validation",
+    "normal_calibration",
+    "previous_distribution_test",
+    "reference_validation"
+  ]
+}

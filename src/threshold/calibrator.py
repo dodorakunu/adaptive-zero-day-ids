@@ -91,3 +91,37 @@ def calibrate_initial_threshold(
         "created_at": created_at,
         **core,
     }
+
+
+def create_fixed_carryover_threshold(
+    previous_metadata: dict[str, Any],
+    *,
+    model_id: str,
+    valid_from_seq: int = 0,
+) -> dict[str, Any]:
+    """Create a fixed_carryover threshold artifact bound to a newly adapted model_id (SDD E3)."""
+    if not model_id or not isinstance(model_id, str):
+        raise ValueError("model_id must be a non-empty string")
+    if type(valid_from_seq) is not int or valid_from_seq < 0:
+        raise ValueError("valid_from_seq must be a non-negative integer")
+
+    previous_id = previous_metadata.get("threshold_id")
+    core = {
+        k: v
+        for k, v in json.loads(json.dumps(previous_metadata, allow_nan=False)).items()
+        if k not in ("threshold_id", "created_at")
+    }
+    core["method"] = "fixed_carryover"
+    core["model_id"] = model_id
+    core["valid_from_seq"] = valid_from_seq
+    if previous_id:
+        core["previous_threshold_id"] = str(previous_id)
+
+    digest = sha256(
+        json.dumps(core, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    ).hexdigest()[:12]
+    return {
+        "threshold_id": f"thr-{digest}",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        **core,
+    }

@@ -1,0 +1,90 @@
+{
+    "bundle_id": "bundle-e6-connection-history-log1p",
+    "model_id": "model-bb5d51940caf",
+    "preprocessing_id": "prep-c02b3e1bccab",
+    "threshold_id": "thr-af3b7a8a6a3a",
+    "created_at": "2026-12-24T00:54:25.789492+00:00",
+    "device": "cpu",
+    "inference_batch_size": 1024,
+    "results": {
+        "previous_distribution_test": {
+            "total_records": 105734,
+            "normal_records": 105734,
+            "attack_records": 0,
+            "threshold": 0.03441951069980973,
+            "accuracy": 0.9993568766905631,
+            "precision": 0.0,
+            "recall": null,
+            "f1_score": null,
+            "false_positive_rate": 0.0006431233094368888,
+            "false_negative_rate": null,
+            "roc_auc": null,
+            "pr_auc": null,
+            "average_precision": null,
+            "confusion_matrix": {
+                "tn": 105666,
+                "fp": 68,
+                "fn": 0,
+                "tp": 0
+            },
+            "attack_type_results": {},
+            "preprocessing_ms_per_record": 0.020239896343532553,
+            "inference_ms_per_record": 0.0007247886206012429,
+            "temporal_loading_ms_per_record": 0.3705450611912812
+        },
+        "reference_validation": {
+            "total_records": 445892,
+            "normal_records": 432057,
+            "attack_records": 13835,
+            "threshold": 0.03441951069980973,
+            "accuracy": 0.9691046262323612,
+            "precision": 0.5165081141578064,
+            "recall": 0.06671485363209252,
+            "f1_score": 0.11816668800409678,
+            "false_positive_rate": 0.0019997361459251906,
+            "false_negative_rate": 0.9332851463679075,
+            "roc_auc": 0.9649922496681914,
+            "pr_auc": 0.49899045632235467,
+            "average_precision": 0.49905631156184754,
+            "confusion_matrix": {
+                "tn": 431193,
+                "fp": 864,
+                "fn": 12912,
+                "tp": 923
+            },
+            "attack_type_results": {
+                "FTP-PATATOR": {
+                    "total": 7938,
+                    "detected": 777,
+                    "missed": 7161,
+                    "detection_rate": 0.09788359788359788
+                },
+                "SSH-PATATOR": {
+                    "total": 5897,
+                    "detected": 146,
+                    "missed": 5751,
+                    "detection_rate": 0.0247583517042564
+                }
+            },
+            "preprocessing_ms_per_record": 0.021940592116479606,
+            "inference_ms_per_record": 0.000810586644265344,
+            "temporal_loading_ms_per_record": 0.3189661139917318
+        }
+    },
+    "feature_profile": "connection_history_v1",
+    "numeric_transform": "log1p",
+    "temporal_window_size": null,
+    "connection_history_windows_minutes": [
+        5,
+        15
+    ],
+    "connection_history_features": [
+        "hist_src_5m_count",
+        "hist_src_15m_count",
+        "hist_src_service_5m_count",
+        "hist_src_service_15m_count",
+        "hist_src_dst_service_5m_count",
+        "hist_src_dst_service_15m_count"
+    ],
+    "connection_history_policy": "completed_availability_minute_v1"
+}
