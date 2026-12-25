@@ -1,0 +1,15 @@
+{
+  "manifest_version": 1,
+  "bundle_id": "bundle-e6-connection-history-log1p",
+  "model_id": "model-9481ca0d87aa",
+  "preprocessing_id": "prep-c02b3e1bccab",
+  "threshold_id": "thr-21edec768772",
+  "valid_from_seq": 0,
+  "created_at": "2026-12-24T15:05:45.396346+00:00",
+  "artifact_sha256": {
+    "preprocessing": "110840e2324a916e591cb9a899a5e6b6f8daaf8e5dd1fb7ab147f69a22220e03",
+    "model_manifest": "f95f7f74f94eb7d8839b9720a2130c68809bf8f5cca5a2a7458e10923bc68cd2",
+    "model_weights": "72b3f16a52e15a5d782ebc02ed130d0c49e0cb678cfb34ed0bce2b5bd6ece297",
+    "threshold": "1bd089c58998005c6239ea64fa44b93f204ccfdb1bfb39205d799ed968e3edfd"
+  }
+}

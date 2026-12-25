@@ -122,7 +122,18 @@ Bu mimarinin güçlü performansının yanında, hem üretim hem tez savunması 
 
 ---
 
-## 7. Artefaktlar
+## 7. Artefaktlar ve Tekrar Çalıştırma (Reproducibility)
+
+### Tek Komutla Çalıştırma (Başka Bilgisayarda)
+1. Ham CICIDS2017 arşivi `data/raw/cicids2017/GeneratedLabelledFlows.zip` konumunda olmalı ve `python -m scripts.split_dataset` çalıştırılmış olmalıdır.
+2. Eğitilmiş temel model paketi (`39 KB`) doğrudan repoya dahil edilmiştir: `experiments/reports/m05_tiered_confirmation/base_bundle_k8_store/`.
+3. Aşağıdaki tek komut eksik önbellekleri (`artifacts/experiments/`) kilitli olmayan kesitlerden otomatik üretip tüm 4 profili ve grafiği yeniden oluşturur:
+   ```bash
+   python -m experiments.runners.evaluate_tiered_m05
+   ```
+
+### Dosyalar
+- [base_bundle_k8_store/](base_bundle_k8_store/) *(Eğitilmiş temel `18 → 64-32 → 8` model ağırlıkları + ön işleme + eşik, `39 KB`)*
 - [metrics.json](metrics.json) *(Canlı 3-basamaklı M05 tam metrik çıktısı)*
 - [tiered_m05_results.png](tiered_m05_results.png) *(Eski M05 vs. 2-Basamaklı vs. 3-Basamaklı karşılaştırma ve ışık dağılımı)*
 - [m05_threshold_sweep.png](m05_threshold_sweep.png) *(Kademeli eşik düşürme ve zehirlenme kök neden analizi)*

@@ -3,6 +3,13 @@
 Strictly SDD 9.1 compliant: evaluates ONLY on unsealed splits
 (`previous_distribution_test` 105,734 BENIGN and `reference_validation` 445,892 records).
 `adaptation_stream` and `final_test` remain strictly sealed.
+
+Self-contained reproducibility:
+- Reuses the tracked 39 KB base bundle (`experiments/reports/m05_tiered_confirmation/base_bundle_k8_store`)
+  by default (or trains it deterministically with seed=42 if missing).
+- Automatically builds and caches `artifacts/experiments/m05_e6_conn_hist_log1p_matrices.npz`
+  and `artifacts/experiments/m05_eval_metadata.npz` from `data/raw/cicids2017/GeneratedLabelledFlows.zip`
+  and `data/manifests/cicids2017/` when not yet present on the local machine.
 """
 
 from __future__ import annotations
@@ -21,14 +28,21 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import numpy as np
+import pandas as pd
 
 from experiments.runners.evaluate_model_adaptation import (
+    ALLOWED_SPLITS,
     _clone_store_dir,
+    _train_temp_bundle,
     compute_stream_metrics,
 )
 from src.adaptation.validator import ValidationPolicy
 from src.application.adaptive_model_pipeline import AdaptiveModelPipeline
 from src.config_loader import DEFAULT_CONFIG_PATH, load_config
+from src.ingestion.csv_reader import read_flow_csvs
+from src.ingestion.temporal_loader import load_temporal_splits
+from src.preprocessing.temporal_features import compute_availability_us
+from src.preprocessing.transformer import FeatureTransformer, fit_preprocessing_records
 from src.registry.bundle_store import BundleStore
 from src.threshold.alarm_confirmation import (
     CausalTieredAlarmConfirmer,
@@ -36,11 +50,244 @@ from src.threshold.alarm_confirmation import (
 )
 from src.threshold.calibrator import calibrate_initial_threshold
 
-DEFAULT_BASE_STORE = Path("artifacts/experiments/base_bundle_k8_store")
+DEFAULT_DATASET = Path("data/raw/cicids2017/GeneratedLabelledFlows.zip")
+DEFAULT_SPLITS = Path("data/manifests/cicids2017")
+DEFAULT_BASE_STORE = Path("experiments/reports/m05_tiered_confirmation/base_bundle_k8_store")
 DEFAULT_BASE_BUNDLE_ID = "bundle-e6-connection-history-log1p"
 DEFAULT_MATRICES = Path("artifacts/experiments/m05_e6_conn_hist_log1p_matrices.npz")
+DEFAULT_PREP_JSON = Path("artifacts/experiments/m05_e6_conn_hist_log1p_prep.json")
 DEFAULT_METADATA = Path("artifacts/experiments/m05_eval_metadata.npz")
 DEFAULT_OUT_DIR = Path("results/threshold_evaluation/m05_tiered_evaluation")
+
+
+def _require_raw_inputs(dataset: Path, splits_dir: Path) -> None:
+    if not dataset.is_file():
+        raise FileNotFoundError(
+            f"Raw CICIDS2017 archive not found: {dataset}\n"
+            "Place GeneratedLabelledFlows.zip at data/raw/cicids2017/GeneratedLabelledFlows.zip "
+            "or pass --dataset <path>."
+        )
+    assignments = splits_dir / "split_assignments.csv.gz"
+    if not assignments.is_file():
+        raise FileNotFoundError(
+            f"Split manifest assignments not found: {assignments}\n"
+            "Run `python -m scripts.split_dataset` first to generate data/manifests/cicids2017/."
+        )
+
+
+def ensure_unsealed_matrices(
+    *,
+    matrices_path: Path,
+    prep_json_path: Path,
+    dataset: Path,
+    splits_dir: Path,
+    base_store: Path,
+    base_bundle_id: str,
+) -> tuple[dict[str, Any], np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Load cached unsealed matrices or build them strictly from ALLOWED_SPLITS (SDD 9.1)."""
+    if matrices_path.is_file():
+        mz = np.load(matrices_path, allow_pickle=False)
+        if prep_json_path.is_file():
+            prep_artifact = json.loads(prep_json_path.read_text(encoding="utf-8"))
+        elif (base_store / "bundles" / "active_bundle.json").is_file():
+            prep_artifact = BundleStore(base_store).load_bundle(base_bundle_id, device="cpu").transformer.to_dict()
+        else:
+            prep_artifact = {}
+        return (
+            prep_artifact,
+            mz["train"],
+            mz["val"],
+            mz["cal"],
+            mz["prev"],
+            mz["ref"],
+            mz["ref_labels"],
+        )
+
+    _require_raw_inputs(dataset, splits_dir)
+    print(
+        f"Cached matrices not found at {matrices_path}.\n"
+        "Building unsealed connection_history_v1 (log1p) matrices from raw CICIDS2017 "
+        "(SDD 9.1: adaptation_stream & final_test remain sealed)...",
+        flush=True,
+    )
+    t0 = perf_counter()
+    splits = load_temporal_splits(
+        dataset,
+        splits_dir,
+        ALLOWED_SPLITS,
+        feature_profile="connection_history_v1",
+        enrich_temporal=False,
+    )
+
+    if (base_store / "bundles" / "active_bundle.json").is_file():
+        loaded = BundleStore(base_store).load_bundle(base_bundle_id, device="cpu")
+        transformer = loaded.transformer
+        prep_artifact = transformer.to_dict()
+    else:
+        prep_artifact, rejected = fit_preprocessing_records(
+            splits["normal_training"]["records"],
+            numeric_transform="log1p",
+            feature_profile="connection_history_v1",
+        )
+        if rejected:
+            raise ValueError(f"Training preprocessing rejected records: {rejected}")
+        transformer = FeatureTransformer(prep_artifact)
+
+    def _xform(recs: list) -> np.ndarray:
+        parts = []
+        for start in range(0, len(recs), 50_000):
+            mat, _, errs = transformer.transform_batch_matrix(recs[start : start + 50_000])
+            if errs:
+                raise ValueError(f"Preprocessing error: {errs[:3]}")
+            parts.append(mat)
+        return np.vstack(parts).astype(np.float32, copy=False)
+
+    train_mat = _xform(splits["normal_training"]["records"])
+    val_mat = _xform(splits["normal_validation"]["records"])
+    cal_mat = _xform(splits["normal_calibration"]["records"])
+    prev_mat = _xform(splits["previous_distribution_test"]["records"])
+    ref_mat = _xform(splits["reference_validation"]["records"])
+    ref_labels_arr = np.asarray(splits["reference_validation"]["labels"], dtype="<U32")
+
+    matrices_path.parent.mkdir(parents=True, exist_ok=True)
+    prep_json_path.parent.mkdir(parents=True, exist_ok=True)
+    prep_json_path.write_text(json.dumps(prep_artifact, indent=2), encoding="utf-8")
+    np.savez(
+        matrices_path,
+        train=train_mat,
+        val=val_mat,
+        cal=cal_mat,
+        prev=prev_mat,
+        ref=ref_mat,
+        ref_labels=ref_labels_arr,
+    )
+    print(f"Built and cached matrices in {perf_counter() - t0:.1f}s -> {matrices_path}", flush=True)
+    return prep_artifact, train_mat, val_mat, cal_mat, prev_mat, ref_mat, ref_labels_arr
+
+
+def ensure_eval_metadata(
+    *,
+    metadata_path: Path,
+    dataset: Path,
+    splits_dir: Path,
+    expected_ref_labels: np.ndarray,
+    expected_prev_len: int,
+) -> dict[str, dict[str, np.ndarray]]:
+    """Load cached Monday/Tuesday flow metadata or extract & verify 1-to-1 alignment (SDD 9.1)."""
+    if metadata_path.is_file():
+        meta_z = np.load(metadata_path, allow_pickle=False)
+        meta = {
+            sp: {k: meta_z[f"{sp}_{k}"] for k in ("avail_us", "src_ip", "dst_ip", "dst_port", "proto", "label")}
+            for sp in ("prev", "ref")
+        }
+        if not np.array_equal(meta["ref"]["label"], expected_ref_labels):
+            raise ValueError("Cached metadata ref_labels do not match evaluation matrices")
+        if len(meta["prev"]["label"]) != expected_prev_len:
+            raise ValueError("Cached metadata prev length does not match evaluation matrices")
+        return meta
+
+    _require_raw_inputs(dataset, splits_dir)
+    print(
+        f"Cached metadata not found at {metadata_path}.\n"
+        "Extracting chronological Monday/Tuesday connection metadata (SDD 9.1 compliant)...",
+        flush=True,
+    )
+    t0 = perf_counter()
+    assignments = pd.read_csv(
+        splits_dir / "split_assignments.csv.gz",
+        usecols=["source", "source_row", "split"],
+    )
+    target_splits = ("previous_distribution_test", "reference_validation")
+    assignments = assignments.loc[assignments["split"].isin(target_splits)].copy()
+    needed_sources = set(assignments["source"].unique())
+
+    collected: dict[str, list[pd.DataFrame]] = {sp: [] for sp in target_splits}
+    for source, frame in read_flow_csvs(dataset, source_names=needed_sources):
+        sa = assignments.loc[assignments["source"] == source]
+        for sp in target_splits:
+            sel = sa.loc[sa["split"] == sp]
+            if sel.empty:
+                continue
+            rows = sel["source_row"].to_numpy(dtype=np.int64)
+            chosen = frame.iloc[rows - 1]
+            avail_us = compute_availability_us(chosen["Timestamp"], chosen["Flow Duration"]).to_numpy(dtype=np.int64)
+            collected[sp].append(
+                pd.DataFrame({
+                    "avail_us": avail_us,
+                    "src_ip": chosen["Source IP"].astype("string").str.strip().to_numpy(),
+                    "dst_ip": chosen["Destination IP"].astype("string").str.strip().to_numpy(),
+                    "dst_port": pd.to_numeric(chosen["Destination Port"]).to_numpy(dtype=np.int64),
+                    "proto": pd.to_numeric(chosen["Protocol"]).to_numpy(dtype=np.int64),
+                    "label": chosen["Label"].astype("string").str.strip().str.upper().to_numpy(),
+                })
+            )
+
+    meta: dict[str, dict[str, np.ndarray]] = {}
+    save_kwargs: dict[str, np.ndarray] = {}
+    for short, full in (("prev", "previous_distribution_test"), ("ref", "reference_validation")):
+        df_all = pd.concat(collected[full], ignore_index=True)
+        order = np.argsort(df_all["avail_us"].to_numpy(), kind="stable")
+        df_ord = df_all.iloc[order].reset_index(drop=True)
+        entry = {
+            "avail_us": df_ord["avail_us"].to_numpy(dtype=np.int64),
+            "src_ip": df_ord["src_ip"].to_numpy(dtype="<U45"),
+            "dst_ip": df_ord["dst_ip"].to_numpy(dtype="<U45"),
+            "dst_port": df_ord["dst_port"].to_numpy(dtype=np.int32),
+            "proto": df_ord["proto"].to_numpy(dtype=np.int16),
+            "label": df_ord["label"].to_numpy(dtype="<U32"),
+        }
+        meta[short] = entry
+        for k, v in entry.items():
+            save_kwargs[f"{short}_{k}"] = v
+
+    if not np.array_equal(meta["ref"]["label"], expected_ref_labels):
+        raise ValueError("Extracted metadata ref_labels do not align row-for-row with matrices")
+    if len(meta["prev"]["label"]) != expected_prev_len:
+        raise ValueError("Extracted metadata prev length does not match matrices")
+
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(metadata_path, **save_kwargs)
+    print(f"Built and cached eval metadata in {perf_counter() - t0:.1f}s -> {metadata_path}", flush=True)
+    return meta
+
+
+def ensure_base_bundle(
+    *,
+    base_store: Path,
+    base_bundle_id: str,
+    prep_artifact: dict[str, Any],
+    train_mat: np.ndarray,
+    val_mat: np.ndarray,
+    cal_mat: np.ndarray,
+    config: dict[str, Any],
+) -> Path:
+    """Reuse existing base bundle or train it deterministically (18 -> 64-32 -> 8, seed=42)."""
+    if (base_store / "bundles" / "active_bundle.json").is_file():
+        print(f"Using base bundle from {base_store} ({base_bundle_id})", flush=True)
+        return base_store
+
+    print(
+        f"Base bundle not found at {base_store}. Training deterministic base model (18 -> 64-32 -> 8, seed=42)...",
+        flush=True,
+    )
+    t0 = perf_counter()
+    if base_store.exists():
+        shutil.rmtree(base_store)
+    train_cfg = dict(config)
+    train_cfg["threshold_quantile"] = 0.999
+    _train_temp_bundle(
+        base_store,
+        prep_artifact=prep_artifact,
+        train_mat=train_mat,
+        val_mat=val_mat,
+        cal_mat=cal_mat,
+        config=train_cfg,
+        hidden_dims=(64, 32),
+        latent_dim=8,
+        bundle_id=base_bundle_id,
+    )
+    print(f"Trained and saved base bundle in {perf_counter() - t0:.1f}s -> {base_store}", flush=True)
+    return base_store
 
 
 def _tier_breakdown(
@@ -304,9 +551,12 @@ def plot_results(profiles: dict[str, Any], out_path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
+    parser.add_argument("--splits", type=Path, default=DEFAULT_SPLITS)
     parser.add_argument("--base-store", type=Path, default=DEFAULT_BASE_STORE)
     parser.add_argument("--base-bundle-id", default=DEFAULT_BASE_BUNDLE_ID)
     parser.add_argument("--matrices", type=Path, default=DEFAULT_MATRICES)
+    parser.add_argument("--prep-json", type=Path, default=DEFAULT_PREP_JSON)
     parser.add_argument("--metadata", type=Path, default=DEFAULT_METADATA)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUT_DIR)
@@ -314,17 +564,33 @@ def main() -> None:
 
     t0 = perf_counter()
     config = load_config(args.config)
-    mz = np.load(args.matrices, allow_pickle=False)
-    cal_mat, prev_mat, ref_mat = mz["cal"], mz["prev"], mz["ref"]
-    ref_labels = mz["ref_labels"].tolist()
+    prep_artifact, train_mat, val_mat, cal_mat, prev_mat, ref_mat, ref_labels_arr = ensure_unsealed_matrices(
+        matrices_path=args.matrices,
+        prep_json_path=args.prep_json,
+        dataset=args.dataset,
+        splits_dir=args.splits,
+        base_store=args.base_store,
+        base_bundle_id=args.base_bundle_id,
+    )
+    ref_labels = ref_labels_arr.tolist()
     prev_labels = ["BENIGN"] * int(prev_mat.shape[0])
 
-    meta_z = np.load(args.metadata, allow_pickle=False)
-    meta = {
-        sp: {k: meta_z[f"{sp}_{k}"] for k in ("avail_us", "src_ip", "dst_ip", "dst_port", "proto", "label")}
-        for sp in ("prev", "ref")
-    }
-    assert np.array_equal(meta["ref"]["label"], mz["ref_labels"])
+    meta = ensure_eval_metadata(
+        metadata_path=args.metadata,
+        dataset=args.dataset,
+        splits_dir=args.splits,
+        expected_ref_labels=ref_labels_arr,
+        expected_prev_len=len(prev_labels),
+    )
+    base_store = ensure_base_bundle(
+        base_store=args.base_store,
+        base_bundle_id=args.base_bundle_id,
+        prep_artifact=prep_artifact,
+        train_mat=train_mat,
+        val_mat=val_mat,
+        cal_mat=cal_mat,
+        config=config,
+    )
 
     specs = [
         ("eski_m05", dict(
@@ -369,7 +635,7 @@ def main() -> None:
         ts = perf_counter()
         res = run_profile(
             pname,
-            base_store_root=args.base_store,
+            base_store_root=base_store,
             base_bundle_id=args.base_bundle_id,
             base_config=config,
             cal_mat=cal_mat,

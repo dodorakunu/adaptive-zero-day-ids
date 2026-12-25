@@ -268,3 +268,20 @@ def test_pipeline_integration_with_tiered_confirmer_and_burst_freeze(tmp_path):
     assert out["alarm_tiers"].shape == (n,)
     # Attack burst at end must be caught!
     assert int(out["decisions"][60:].sum()) >= 15
+
+
+def test_tracked_base_bundle_loads_and_verifies_checksums():
+    from pathlib import Path
+    from experiments.runners.evaluate_tiered_m05 import (
+        DEFAULT_BASE_BUNDLE_ID,
+        DEFAULT_BASE_STORE,
+    )
+
+    assert DEFAULT_BASE_STORE.is_dir()
+    loaded = BundleStore(DEFAULT_BASE_STORE).load_bundle(DEFAULT_BASE_BUNDLE_ID, device="cpu")
+    assert loaded.model.input_dim == 18
+    assert loaded.model.latent_dim == 8
+    assert loaded.transformer.feature_profile == "connection_history_v1"
+    assert loaded.transformer.numeric_transform == "log1p"
+    assert loaded.decider.threshold == pytest.approx(0.0344195107, rel=1e-5)
+
