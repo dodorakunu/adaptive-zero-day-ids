@@ -55,6 +55,7 @@ class ModelAdapter:
         val_fraction: float = 0.2,
         max_grad_norm: float = 1.0,
         max_threshold_step_ratio: float = 0.10,
+        confidence_quantile: float = 0.95,
     ) -> None:
         validate_config(dict(config))
         if threshold_mode not in ("recalibrated", "fixed_carryover"):
@@ -84,6 +85,12 @@ class ModelAdapter:
             or not (0.0 < max_threshold_step_ratio <= 1.0)
         ):
             raise ValueError("max_threshold_step_ratio must be between 0 and 1")
+        if (
+            not isinstance(confidence_quantile, (int, float))
+            or isinstance(confidence_quantile, bool)
+            or not (0.0 < confidence_quantile < 1.0)
+        ):
+            raise ValueError("confidence_quantile must be between 0 and 1")
 
         self.bundle_store = bundle_store
         self.config = dict(config)
@@ -95,6 +102,7 @@ class ModelAdapter:
         self.val_fraction = float(val_fraction)
         self.max_grad_norm = float(max_grad_norm)
         self.max_threshold_step_ratio = float(max_threshold_step_ratio)
+        self.confidence_quantile = float(confidence_quantile)
 
     def _fine_tune_copy(
         self,
@@ -352,6 +360,7 @@ class ModelAdapter:
                 cal_scores,
                 model_id=candidate_model_id,
                 quantile=float(self.config["threshold_quantile"]),
+                confidence_quantile=self.confidence_quantile,
                 valid_from_seq=valid_from_seq,
             )
             # SDD 4.5 / M06 hardening: EMA smoothing + step-size cap + original [0.5*tau0, 2*tau0] clamp

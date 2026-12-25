@@ -28,7 +28,8 @@ def calibrate_initial_threshold(
     calibration_scores: NDArray[np.floating],
     *,
     model_id: str,
-    quantile: float = 0.999,
+    quantile: float = 0.995,
+    confidence_quantile: float = 0.95,
     epsilon: float = DEFAULT_EPSILON,
     valid_from_seq: int = 0,
 ) -> dict[str, Any]:
@@ -37,6 +38,12 @@ def calibrate_initial_threshold(
         raise ValueError("model_id is required for threshold calibration")
     if not (isinstance(quantile, (int, float)) and not isinstance(quantile, bool) and 0 < quantile < 1):
         raise ValueError("quantile must be between 0 and 1")
+    if not (
+        isinstance(confidence_quantile, (int, float))
+        and not isinstance(confidence_quantile, bool)
+        and 0 < confidence_quantile < 1
+    ):
+        raise ValueError("confidence_quantile must be between 0 and 1")
     if not (isinstance(epsilon, (int, float)) and not isinstance(epsilon, bool) and 0 < epsilon < float("inf")):
         raise ValueError("epsilon must be a finite positive number")
     if type(valid_from_seq) is not int or valid_from_seq < 0:
@@ -45,7 +52,7 @@ def calibrate_initial_threshold(
     scores = _validate_scores(calibration_scores)
     raw_quantile = float(np.quantile(scores, quantile))
     tau_0 = max(raw_quantile, float(epsilon))
-    q95 = float(np.quantile(scores, 0.95))
+    q_conf = float(np.quantile(scores, confidence_quantile))
     adwin_upper = max(float(np.quantile(scores, 0.999)), float(epsilon))
     sample_count = int(scores.size)
     reliability_warning = (
@@ -70,7 +77,7 @@ def calibrate_initial_threshold(
         "threshold": tau_0,
         "initial_threshold": tau_0,
         "allowed_range": [0.5 * tau_0, 2.0 * tau_0],
-        "confidence_threshold_q95": q95,
+        "confidence_threshold_q95": q_conf,
         "adwin_scale_upper_bound": adwin_upper,
         "valid_from_seq": valid_from_seq,
         "calibration_summary": {
@@ -83,6 +90,8 @@ def calibrate_initial_threshold(
             "reliability_warning": reliability_warning,
         },
     }
+    if confidence_quantile != 0.95:
+        core["confidence_quantile"] = float(confidence_quantile)
     digest = sha256(
         json.dumps(core, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
     ).hexdigest()[:12]

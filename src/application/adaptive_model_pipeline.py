@@ -15,6 +15,7 @@ from src.config_loader import validate_config
 from src.contracts import DriftEvent, FeatureVector, TrafficRecord
 from src.drift.adwin_detector import ADWINDetector
 from src.registry.bundle_store import BundleStore, LoadedBundle
+from src.threshold.alarm_confirmation import CausalTieredAlarmConfirmer
 from src.threshold.sample_selector import ConfidenceSampleSelector
 
 
@@ -36,6 +37,11 @@ class AdaptiveModelPipeline:
         min_post_drift_samples: int | None = None,
         adaptation_cooldown_records: int = 25_000,
         rejection_cooldown_records: int | None = None,
+        confidence_quantile: float = 0.95,
+        replay_mix_ratio: float = 1.0,
+        alarm_confirmer: CausalTieredAlarmConfirmer | None = None,
+        freeze_adaptation_on_confirmed_burst: bool = False,
+        min_burst_alarms_to_freeze: int = 1,
     ) -> None:
         validate_config(dict(config))
         if not isinstance(run_id, str) or not run_id.strip():
@@ -83,8 +89,17 @@ class AdaptiveModelPipeline:
                 config=self.config,
                 policy=policy,
                 threshold_mode=threshold_mode,
+                replay_mix_ratio=replay_mix_ratio,
+                confidence_quantile=confidence_quantile,
             )
         )
+
+        self.alarm_confirmer = alarm_confirmer
+        self.freeze_adaptation_on_confirmed_burst = bool(freeze_adaptation_on_confirmed_burst)
+        if type(min_burst_alarms_to_freeze) is not int or min_burst_alarms_to_freeze <= 0:
+            raise ValueError("min_burst_alarms_to_freeze must be a positive integer")
+        self.min_burst_alarms_to_freeze = min_burst_alarms_to_freeze
+        self._window_burst_alarms = 0
 
         self.detector = (
             drift_detector
@@ -102,6 +117,7 @@ class AdaptiveModelPipeline:
         self.total_anomalies = 0
         self.total_drifts = 0
         self.total_cooldown_skips = 0
+        self.total_burst_freezes = 0
         self.total_activations = 0
         self.total_rejections = 0
         self.total_skips = 0
@@ -188,8 +204,13 @@ class AdaptiveModelPipeline:
         preprocessing_id: str,
         latency_ns: int,
         emit_detection: bool = True,
+        timestamp_us: int | None = None,
+        source_ip: str | None = None,
+        dst_ip: str | None = None,
+        dst_port: int | None = None,
+        protocol: int | None = None,
     ) -> dict[str, Any]:
-        """Run M06 classify, M04 drift update, M05 replay/pool/adaptation on a scored vector."""
+        """Run M06 classify (+ optional 3-tier causal confirmation), M04 drift, M05 adaptation."""
         if type(seq) is not int or seq < 0:
             raise ValueError("seq must be a non-negative integer")
         if seq < self.active_loaded.bundle.valid_from_seq:
@@ -212,6 +233,25 @@ class AdaptiveModelPipeline:
             detection = None
             decision = self.active_loaded.decider.classify(score)
 
+        alarm_tier = "red" if decision == "anomaly" else "normal"
+        burst_confirmed = False
+        if self.alarm_confirmer is not None and timestamp_us is not None and source_ip is not None:
+            tiered = self.alarm_confirmer.evaluate(
+                score,
+                timestamp_us=timestamp_us,
+                source_ip=source_ip,
+                dst_ip=dst_ip,
+                dst_port=dst_port,
+                protocol=protocol,
+            )
+            decision = "anomaly" if tiered.is_anomaly else "normal"
+            alarm_tier = tiered.tier
+            burst_confirmed = tiered.is_burst_confirmed
+            if detection is not None and detection.decision != decision:
+                from dataclasses import replace
+
+                detection = replace(detection, decision=decision)
+
         self.total_records += 1
         if decision == "anomaly":
             self.total_anomalies += 1
@@ -227,9 +267,12 @@ class AdaptiveModelPipeline:
                     self.total_cooldown_skips += 1
                 else:
                     self.sample_pool.clear()
+                    self._window_burst_alarms = 0
                     self.pending_drift = drift_event
 
         elif self.pending_drift is not None:
+            if burst_confirmed:
+                self._window_burst_alarms += 1
             self.sample_pool.observe(
                 vector_values,
                 score,
@@ -237,38 +280,68 @@ class AdaptiveModelPipeline:
             )
 
             if self.sample_pool.is_window_ready(self.min_post_drift_samples):
-                accepted_vectors = self.sample_pool.snapshot_vectors()
-                window_stats = self.sample_pool.stats()
-                adaptation_result = self.adapter.adapt(
-                    active_loaded=self.active_loaded,
-                    post_drift_vectors=accepted_vectors,
-                    window_stats=window_stats,
-                    replay_buffer=self.replay_buffer,
-                    valid_from_seq=seq + 1,
-                    drift_event=self.pending_drift,
-                )
+                if (
+                    self.freeze_adaptation_on_confirmed_burst
+                    and self._window_burst_alarms >= self.min_burst_alarms_to_freeze
+                ):
+                    from datetime import datetime, timezone
+                    from uuid import uuid4
+                    from src.contracts import UpdateEvent
 
-                if adaptation_result.activated and adaptation_result.loaded_bundle is not None:
-                    self.total_activations += 1
-                    if accepted_vectors.shape[0] > 0:
-                        self.replay_buffer.add_batch(
-                            accepted_vectors,
-                            preprocessing_id=self.active_loaded.bundle.preprocessing_id,
-                        )
-                    self._refresh_components(adaptation_result.loaded_bundle)
-                    self.cooldown_until_seq = seq + 1 + self.adaptation_cooldown_records
-                elif adaptation_result.event.status == "skipped":
-                    self.total_skips += 1
-                else:
+                    self.total_burst_freezes += 1
                     self.total_rejections += 1
                     self.cooldown_until_seq = seq + 1 + self.rejection_cooldown_records
+                    freeze_event = UpdateEvent(
+                        update_id=f"upd-{uuid4().hex[:12]}",
+                        drift_id=self.pending_drift.drift_id,
+                        old_bundle_id=self.active_loaded.bundle.bundle_id,
+                        candidate_id=f"bundle-frozen-{uuid4().hex[:8]}",
+                        status="rejected",
+                        validation_summary={
+                            "reason": "confirmed_attack_burst_freeze",
+                            "confirmed_burst_alarms_in_window": self._window_burst_alarms,
+                        },
+                        updated_at=datetime.now(timezone.utc),
+                    )
+                    adaptation_result = AdaptationResult(
+                        event=freeze_event,
+                        loaded_bundle=None,
+                        activated=False,
+                    )
+                else:
+                    accepted_vectors = self.sample_pool.snapshot_vectors()
+                    window_stats = self.sample_pool.stats()
+                    adaptation_result = self.adapter.adapt(
+                        active_loaded=self.active_loaded,
+                        post_drift_vectors=accepted_vectors,
+                        window_stats=window_stats,
+                        replay_buffer=self.replay_buffer,
+                        valid_from_seq=seq + 1,
+                        drift_event=self.pending_drift,
+                    )
+
+                    if adaptation_result.activated and adaptation_result.loaded_bundle is not None:
+                        self.total_activations += 1
+                        if accepted_vectors.shape[0] > 0:
+                            self.replay_buffer.add_batch(
+                                accepted_vectors,
+                                preprocessing_id=self.active_loaded.bundle.preprocessing_id,
+                            )
+                        self._refresh_components(adaptation_result.loaded_bundle)
+                        self.cooldown_until_seq = seq + 1 + self.adaptation_cooldown_records
+                    elif adaptation_result.event.status == "skipped":
+                        self.total_skips += 1
+                    else:
+                        self.total_rejections += 1
+                        self.cooldown_until_seq = seq + 1 + self.rejection_cooldown_records
 
                 self.pending_drift = None
                 self.sample_pool.clear()
+                self._window_burst_alarms = 0
 
         else:
             selection = self.selector.select(score)
-            if selection.accepted:
+            if selection.accepted and not burst_confirmed:
                 self.replay_buffer.add(
                     vector_values,
                     preprocessing_id=preprocessing_id,
@@ -277,6 +350,8 @@ class AdaptiveModelPipeline:
         return {
             "seq": seq,
             "decision": decision,
+            "alarm_tier": alarm_tier,
+            "burst_confirmed": burst_confirmed,
             "detection": detection,
             "drift_event": drift_event,
             "update_event": adaptation_result.event if adaptation_result is not None else None,
@@ -315,6 +390,11 @@ class AdaptiveModelPipeline:
         batch_size: int = 128,
         record_ids: Sequence[str] | None = None,
         keep_detections: bool = False,
+        timestamps_us: Sequence[int] | NDArray[np.integer] | None = None,
+        source_ips: Sequence[str] | NDArray[np.str_] | None = None,
+        dst_ips: Sequence[str] | NDArray[np.str_] | None = None,
+        dst_ports: Sequence[int] | NDArray[np.integer] | None = None,
+        protocols: Sequence[int] | NDArray[np.integer] | None = None,
     ) -> dict[str, Any]:
         """Process a chronological 2D feature matrix via causal micro-batches (SDD 4.7).
 
@@ -336,9 +416,15 @@ class AdaptiveModelPipeline:
             raise ValueError("record_ids length must match matrix row count")
 
         n = int(array.shape[0])
+        has_meta = timestamps_us is not None and source_ips is not None
+        has_dst_meta = has_meta and dst_ips is not None and dst_ports is not None and protocols is not None
+        if has_meta and (len(timestamps_us) != n or len(source_ips) != n):
+            raise ValueError("timestamps_us and source_ips must match matrix row count")
+
         scores = np.empty(n, dtype=np.float64)
         thresholds = np.empty(n, dtype=np.float64)
         decisions = np.empty(n, dtype=np.bool_)
+        alarm_tiers = np.empty(n, dtype="<U12")
         drift_events: list[DriftEvent] = []
         update_events = []
         detections = []
@@ -375,10 +461,16 @@ class AdaptiveModelPipeline:
                     preprocessing_id=prep_id,
                     latency_ns=per_item_ns,
                     emit_detection=keep_detections,
+                    timestamp_us=int(timestamps_us[idx]) if has_meta else None,
+                    source_ip=str(source_ips[idx]) if has_meta else None,
+                    dst_ip=str(dst_ips[idx]) if has_dst_meta else None,
+                    dst_port=int(dst_ports[idx]) if has_dst_meta else None,
+                    protocol=int(protocols[idx]) if has_dst_meta else None,
                 )
                 scores[idx] = sc
                 thresholds[idx] = thr
                 decisions[idx] = out["decision"] == "anomaly"
+                alarm_tiers[idx] = out["alarm_tier"]
                 if keep_detections:
                     detections.append(out["detection"])
                 if out["drift_event"] is not None:
@@ -398,6 +490,7 @@ class AdaptiveModelPipeline:
             "scores": scores,
             "thresholds": thresholds,
             "decisions": decisions,
+            "alarm_tiers": alarm_tiers,
             "drift_events": drift_events,
             "update_events": update_events,
             "detections": detections,
@@ -431,6 +524,7 @@ class AdaptiveModelPipeline:
             "total_anomalies": self.total_anomalies,
             "total_drifts": self.total_drifts,
             "total_cooldown_skips": self.total_cooldown_skips,
+            "total_burst_freezes": self.total_burst_freezes,
             "total_activations": self.total_activations,
             "total_rejections": self.total_rejections,
             "total_skips": self.total_skips,

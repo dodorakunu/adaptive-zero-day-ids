@@ -12,7 +12,7 @@
     "replay_buffer_size": 4096,
     "adapt_lr": 0.0001,
     "adapt_max_epochs": 5,
-    "threshold_quantile": 0.999,
+    "threshold_quantile": 0.995,
     "threshold_smoothing_alpha": 0.2,
     "threshold_window_size": 4096,
     "threshold_min_samples": 1024,

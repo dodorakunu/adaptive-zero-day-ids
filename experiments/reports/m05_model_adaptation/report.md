@@ -37,6 +37,21 @@
 4. **Hız `2,4×` arttı:** Toplam akış süresi `0.109 → 0.045 ms/kayıt` (model çıkarımı `0.0062 – 0.0066 ms/kayıt`, PR-08 `≤ 0,010 ms` hedefinin rahatça altında).
 5. **Eşik iniş hızı takası (Recall yorumu):** `±%10` EMA sınırı sayesinde eşik ilk saldırı dalgası (`30K–115K`, `FTP-Patator`) sırasında agresifçe çökmedi (`0.034 → 0.025` civarında kaldı, `0.0217`'ye dalga bittikten sonra indi). Başlangıçtan itibaren yüksek Recall için sertleştirilmiş M05'in **`64-32 → k=4`** taban modeliyle (en baştan `%40,8` FTP yakalayan model) birlikte kullanılması önerilir.
 
-## 3. Artefaktlar
-- [metrics.json](metrics.json)
+## 3. Dondurulan Nihai Eşik Politikası: `Q99.5` + Sertleştirilmiş `recalibrated_ema_bounded`
+
+`config/default.json` içinde birincil karar kantili `threshold_quantile = 0.995` ($\tau_0 = 0.017043$, izin verilen aralık $[0.008522, 0.034087]$) olarak dondurulmuş ve aynı açık CICIDS2017 kesitlerinde doğrulanmıştır:
+
+| Mod (`Q99.5`, `cooldown=25.000`) | Pzt FPR | Salı FPR | Salı Recall (FTP / SSH) | Precision | F1 | ROC-AUC | PR-AUC | Salı Akt. / Red / Cooldown | Post-Salı Pzt FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`static`** (`Q99.5`) | `%0,386` | `%0,864` | `%50,64` (`%51,2` / `%49,9`) | `%65,24` | `0.5702` | `0.9650` | `0.4990` | `0 / 0 / 0` | `%0,386` |
+| **`adaptive_recalibrated`** *(seçilen)* | `%0,698` | `%1,221` | **`%54,49`** (`%51,2` / **`%59,0`**) | `%58,83` | **`0.5658`** | **`0.9498`** | **`0.4662`** | **`8 / 34 / 177`** | `%0,926` |
+| **`adaptive_fixed_carryover`** | `%0,494` | `%0,791` | `%32,28` (`%50,8` / `%7,4`) | `%56,66` | `0.4113` | `0.9427` | `0.4278` | `12 / 16 / 186` | `%0,395` |
+
+- `Q99.9` sertleştirilmiş M05'e göre: **Recall `%6,96 → %54,49` (`7,8×`)**, **F1 `0.1159 → 0.5658` (`4,9×`)**, **Precision `%34,5 → %58,8`**, **ROC-AUC `0.9337 → 0.9498`**, **PR-AUC `0.4061 → 0.4662`**.
+- Zehirlenme kapısı `18` saldırı dalgasını, iyileşme kapısı `14` mikro-güncellemeyi, unutma kapısı `1` adayı reddederek gün boyu yalnızca `8` kontrollü aktivasyona izin vermiştir.
+
+## 4. Artefaktlar
+- [metrics.json](metrics.json) (`Q99.9` sertleştirilmiş)
+- [q995_metrics.json](q995_metrics.json) (`Q99.5` nihai politika)
 - [m05_adaptation_comparison.png](m05_adaptation_comparison.png)
+- [m05_q995_comparison.png](m05_q995_comparison.png)

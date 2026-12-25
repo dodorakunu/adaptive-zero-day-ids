@@ -1,0 +1,61 @@
+{
+  "experiment_id": "m05_tiered_q80",
+  "created_at": "2026-12-25",
+  "feature_profile": "connection_history_v1",
+  "numeric_transform": "log1p",
+  "architecture": {
+    "input_dim": 18,
+    "hidden_dims": [64, 32],
+    "latent_dim": 8
+  },
+  "m05_anti_poisoning": {
+    "confidence_quantile": 0.80,
+    "threshold_min_confidence_ratio": 0.70,
+    "threshold_max_anomaly_ratio": 0.02,
+    "adapt_lr": 0.00005,
+    "adapt_max_epochs": 3,
+    "replay_mix_ratio": 1.5,
+    "adaptation_cooldown_records": 25000,
+    "freeze_adaptation_on_confirmed_burst": true,
+    "min_burst_alarms_to_freeze": 1
+  },
+  "tiered_confirmation_profiles": {
+    "uc_basamak_tam": {
+      "q_high": 0.999,
+      "q_mid": 0.975,
+      "q_low": 0.880,
+      "window_seconds": 120,
+      "mid_min_hits": 10,
+      "mid_min_ratio": 0.40,
+      "ddos_min_hits": 10,
+      "ddos_min_distinct_sources": 3,
+      "ddos_min_ratio": 0.40,
+      "low_min_hits": 15,
+      "low_min_ratio": 0.95
+    },
+    "uc_basamak_dengeli": {
+      "q_high": 0.9995,
+      "q_mid": 0.980,
+      "q_low": 0.890,
+      "window_seconds": 120,
+      "mid_min_hits": 10,
+      "mid_min_ratio": 0.40,
+      "ddos_min_hits": 10,
+      "ddos_min_distinct_sources": 3,
+      "ddos_min_ratio": 0.40,
+      "low_min_hits": 15,
+      "low_min_ratio": 0.95
+    }
+  },
+  "allowed_splits": [
+    "normal_training",
+    "normal_validation",
+    "normal_calibration",
+    "previous_distribution_test",
+    "reference_validation"
+  ],
+  "sealed_splits": [
+    "adaptation_stream",
+    "final_test"
+  ]
+}
