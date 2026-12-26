@@ -41,6 +41,8 @@ def train_initial_bundle(
     training_split: str = "normal_training",
     numeric_transform: str = "identity",
     feature_profile: str = "baseline",
+    confidence_quantile: float = 0.95,
+    tiered_quantiles: Mapping[str, float] | None = None,
 ) -> LoadedBundle:
     """Run SDD 7.2 end-to-end training: fit M02 -> train M03 -> calibrate M06 -> activate M10."""
     validate_config(dict(config))
@@ -88,7 +90,9 @@ def train_initial_bundle(
         cal_scores,
         model_id=resolved_model_id,
         quantile=float(config["threshold_quantile"]),
+        confidence_quantile=confidence_quantile,
         valid_from_seq=0,
+        tiered_quantiles=tiered_quantiles,
     )
     threshold_id, _, _ = store.save_threshold(threshold_artifact)
 

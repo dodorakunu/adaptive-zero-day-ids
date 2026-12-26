@@ -1,0 +1,240 @@
+{
+  "preprocessing_id": "prep-c02b3e1bccab",
+  "artifact_version": 1,
+  "feature_schema_version": "cicids2017-v1",
+  "dictionary_sha256": "cc54b1a0ef9916de15dece76f4c272eaf4fd30a4982e81204f3a826d36c9d866",
+  "feature_order": [
+    "duration_us",
+    "fwd_packets",
+    "bwd_packets",
+    "fwd_bytes",
+    "bwd_bytes",
+    "packet_rate",
+    "byte_rate",
+    "mean_pkt_len",
+    "flow_iat_mean",
+    "hist_src_5m_count",
+    "hist_src_15m_count",
+    "hist_src_service_5m_count",
+    "hist_src_service_15m_count",
+    "hist_src_dst_service_5m_count",
+    "hist_src_dst_service_15m_count",
+    "protocol=TCP",
+    "protocol=UDP",
+    "protocol=UNKNOWN"
+  ],
+  "numeric_feature_order": [
+    "duration_us",
+    "fwd_packets",
+    "bwd_packets",
+    "fwd_bytes",
+    "bwd_bytes",
+    "packet_rate",
+    "byte_rate",
+    "mean_pkt_len",
+    "flow_iat_mean",
+    "hist_src_5m_count",
+    "hist_src_15m_count",
+    "hist_src_service_5m_count",
+    "hist_src_service_15m_count",
+    "hist_src_dst_service_5m_count",
+    "hist_src_dst_service_15m_count"
+  ],
+  "numeric_parameters": {
+    "duration_us": {
+      "median": 10.50092197226688,
+      "mean": 9.848668611767524,
+      "variance": 25.712904893073283,
+      "missing_before_imputation": 0,
+      "scale": 5.070789375735624
+    },
+    "fwd_packets": {
+      "median": 1.0986122886681098,
+      "mean": 1.4130723261735232,
+      "variance": 0.6237959367013999,
+      "missing_before_imputation": 0,
+      "scale": 0.7898075314286386
+    },
+    "bwd_packets": {
+      "median": 1.0986122886681098,
+      "mean": 1.1550290595551584,
+      "variance": 0.8276119885921049,
+      "missing_before_imputation": 0,
+      "scale": 0.9097318223477208
+    },
+    "fwd_bytes": {
+      "median": 4.23410650459726,
+      "mean": 4.158221072165017,
+      "variance": 4.744190760870825,
+      "missing_before_imputation": 0,
+      "scale": 2.178116333181225
+    },
+    "bwd_bytes": {
+      "median": 4.948759890378168,
+      "mean": 4.261256917794433,
+      "variance": 9.656308289378867,
+      "missing_before_imputation": 0,
+      "scale": 3.107460102620606
+    },
+    "packet_rate": {
+      "median": 4.588918896348613,
+      "mean": 5.828123568829015,
+      "variance": 17.188075687810905,
+      "missing_before_imputation": 248,
+      "scale": 4.145850417925242
+    },
+    "byte_rate": {
+      "median": 8.590541873070153,
+      "mean": 8.30959539282027,
+      "variance": 22.22301365460633,
+      "missing_before_imputation": 248,
+      "scale": 4.714129151243772
+    },
+    "mean_pkt_len": {
+      "median": 4.106179019869104,
+      "mean": 3.590850819911645,
+      "variance": 3.0435479246855337,
+      "missing_before_imputation": 0,
+      "scale": 1.7445767179134122
+    },
+    "flow_iat_mean": {
+      "median": 9.41258709754404,
+      "mean": 8.641312655783926,
+      "variance": 18.920209556734488,
+      "missing_before_imputation": 0,
+      "scale": 4.349736722691902
+    },
+    "hist_src_5m_count": {
+      "median": 5.996452088619021,
+      "mean": 5.132122447865779,
+      "variance": 5.572774388152043,
+      "missing_before_imputation": 0,
+      "scale": 2.360672444061658
+    },
+    "hist_src_15m_count": {
+      "median": 7.1569563646156364,
+      "mean": 6.142409001078389,
+      "variance": 6.724522806506977,
+      "missing_before_imputation": 0,
+      "scale": 2.593168487874819
+    },
+    "hist_src_service_5m_count": {
+      "median": 4.867534450455582,
+      "mean": 4.048699725269915,
+      "variance": 6.810252031984601,
+      "missing_before_imputation": 0,
+      "scale": 2.6096459591263717
+    },
+    "hist_src_service_15m_count": {
+      "median": 6.045005314036012,
+      "mean": 5.015280044750543,
+      "variance": 8.592257689360562,
+      "missing_before_imputation": 0,
+      "scale": 2.9312553094810014
+    },
+    "hist_src_dst_service_5m_count": {
+      "median": 1.0986122886681098,
+      "mean": 2.4294117719862447,
+      "variance": 7.104506084523802,
+      "missing_before_imputation": 0,
+      "scale": 2.665427936471703
+    },
+    "hist_src_dst_service_15m_count": {
+      "median": 1.9459101490553132,
+      "mean": 3.077537760282067,
+      "variance": 9.741737706021802,
+      "missing_before_imputation": 0,
+      "scale": 3.1211756929115353
+    }
+  },
+  "categorical_parameters": {
+    "protocol": {
+      "categories": [
+        "TCP",
+        "UDP",
+        "UNKNOWN"
+      ],
+      "unknown_category": "UNKNOWN",
+      "encoded_features": [
+        "protocol=TCP",
+        "protocol=UDP",
+        "protocol=UNKNOWN"
+      ]
+    }
+  },
+  "feature_groups": {
+    "duration_us": [
+      "duration_us"
+    ],
+    "fwd_packets": [
+      "fwd_packets"
+    ],
+    "bwd_packets": [
+      "bwd_packets"
+    ],
+    "fwd_bytes": [
+      "fwd_bytes"
+    ],
+    "bwd_bytes": [
+      "bwd_bytes"
+    ],
+    "packet_rate": [
+      "packet_rate"
+    ],
+    "byte_rate": [
+      "byte_rate"
+    ],
+    "mean_pkt_len": [
+      "mean_pkt_len"
+    ],
+    "flow_iat_mean": [
+      "flow_iat_mean"
+    ],
+    "hist_src_5m_count": [
+      "hist_src_5m_count"
+    ],
+    "hist_src_15m_count": [
+      "hist_src_15m_count"
+    ],
+    "hist_src_service_5m_count": [
+      "hist_src_service_5m_count"
+    ],
+    "hist_src_service_15m_count": [
+      "hist_src_service_15m_count"
+    ],
+    "hist_src_dst_service_5m_count": [
+      "hist_src_dst_service_5m_count"
+    ],
+    "hist_src_dst_service_15m_count": [
+      "hist_src_dst_service_15m_count"
+    ],
+    "protocol": [
+      "protocol=TCP",
+      "protocol=UDP",
+      "protocol=UNKNOWN"
+    ]
+  },
+  "reference_median": [
+    0.12862955033779144,
+    -0.39814767241477966,
+    -0.06201472878456116,
+    0.0348399356007576,
+    0.2212427407503128,
+    -0.2989024221897125,
+    0.05959668755531311,
+    0.29538866877555847,
+    0.17731520533561707,
+    0.3661370575428009,
+    0.3912385106086731,
+    0.3137723505496979,
+    0.35129156708717346,
+    -0.49928173422813416,
+    -0.3625645339488983,
+    1.0,
+    0.0,
+    0.0
+  ],
+  "numeric_transform": "log1p",
+  "feature_profile": "connection_history_v1",
+  "dropped_numeric_features": {}
+}

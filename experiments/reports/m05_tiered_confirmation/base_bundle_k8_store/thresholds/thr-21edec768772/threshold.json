@@ -1,0 +1,27 @@
+{
+  "threshold_id": "thr-21edec768772",
+  "created_at": "2026-12-24T15:05:45.385446+00:00",
+  "artifact_version": 1,
+  "method": "empirical_quantile",
+  "model_id": "model-9481ca0d87aa",
+  "quantile": 0.999,
+  "epsilon": 1e-08,
+  "threshold": 0.03441951069980973,
+  "initial_threshold": 0.03441951069980973,
+  "allowed_range": [
+    0.017209755349904866,
+    0.06883902139961946
+  ],
+  "confidence_threshold_q95": 0.005567965563386679,
+  "adwin_scale_upper_bound": 0.03441951069980973,
+  "valid_from_seq": 0,
+  "calibration_summary": {
+    "sample_count": 84216,
+    "raw_quantile_score": 0.03441951069980973,
+    "mean_score": 0.0012740465521690809,
+    "median_score": 0.00019742813310585916,
+    "max_score": 0.2719607949256897,
+    "calibration_anomaly_rate": 0.0010093093948893323,
+    "reliability_warning": null
+  }
+}

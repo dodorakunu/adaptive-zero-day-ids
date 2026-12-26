@@ -217,6 +217,7 @@ class DashboardService:
                     "preprocessing_id": loaded.bundle.preprocessing_id,
                     "threshold_id": loaded.bundle.threshold_id,
                     "threshold": loaded.decider.threshold,
+                    "tiered_thresholds": loaded.decider.tiered_thresholds,
                     "feature_profile": loaded.transformer.feature_profile,
                     "numeric_transform": loaded.transformer.numeric_transform,
                     "input_dim": loaded.model.input_dim,

@@ -25,6 +25,12 @@ class ThresholdDecider:
         self.valid_from_seq: int = int(self._metadata["valid_from_seq"])
         self.confidence_threshold_q95: float = float(self._metadata["confidence_threshold_q95"])
         self.adwin_scale_upper_bound: float = float(self._metadata["adwin_scale_upper_bound"])
+        raw_tiered = self._metadata.get("tiered_thresholds")
+        self.tiered_thresholds: dict[str, Any] | None = (
+            json.loads(json.dumps(raw_tiered, allow_nan=False))
+            if raw_tiered is not None
+            else None
+        )
 
     @staticmethod
     def _validate(metadata: Mapping[str, Any]) -> None:
@@ -45,6 +51,20 @@ class ThresholdDecider:
         valid_from_seq = metadata.get("valid_from_seq")
         if type(valid_from_seq) is not int or valid_from_seq < 0:
             raise ValueError("valid_from_seq must be a non-negative integer")
+        tiered = metadata.get("tiered_thresholds")
+        if tiered is not None:
+            if not isinstance(tiered, Mapping):
+                raise ValueError("tiered_thresholds must be a mapping when provided")
+            vals: dict[str, float] = {}
+            for key in ("tau_low", "tau_mid", "tau_high"):
+                val = tiered.get(key)
+                if not isinstance(val, (int, float)) or isinstance(val, bool) or not isfinite(val) or val <= 0:
+                    raise ValueError(f"tiered_thresholds.{key} must be a finite positive number")
+                vals[key] = float(val)
+            if not (vals["tau_low"] <= vals["tau_mid"] <= vals["tau_high"]):
+                raise ValueError(
+                    "tiered_thresholds must satisfy tau_low <= tau_mid <= tau_high"
+                )
 
     @classmethod
     def from_file(cls, path: Path) -> "ThresholdDecider":

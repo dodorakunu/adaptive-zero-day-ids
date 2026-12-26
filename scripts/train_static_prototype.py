@@ -14,8 +14,12 @@ import pandas as pd
 from src.application.static_pipeline import train_initial_bundle
 
 from src.config_loader import (
-    DEFAULT_CONFIG_PATH,
+    MAIN_CONFIG_PATH,
     load_config,
+)
+from src.threshold.calibrator import (
+    DENGELI_ADAPTIF_TIERED_QUANTILES,
+    TAM_ADAPTIF_TIERED_QUANTILES,
 )
 
 from src.contracts import TrafficRecord
@@ -271,7 +275,7 @@ def main() -> None:
     parser.add_argument(
         "--config",
         type=Path,
-        default=DEFAULT_CONFIG_PATH,
+        default=MAIN_CONFIG_PATH,
     )
 
     parser.add_argument(
@@ -291,15 +295,29 @@ def main() -> None:
             "identity",
             "log1p",
         ],
-        default="identity",
+        default="log1p",
         help="Numeric feature transformation method",
     )
 
     parser.add_argument(
         "--feature-profile",
         choices=SUPPORTED_FEATURE_PROFILES,
-        default="baseline",
+        default="connection_history_v1",
         help="Feature engineering profile",
+    )
+
+    parser.add_argument(
+        "--confidence-quantile",
+        type=float,
+        default=0.80,
+        help="Normal confidence quantile boundary for M05 anti-poisoning (default: 0.80)",
+    )
+
+    parser.add_argument(
+        "--tiered-profile",
+        choices=["tam", "dengeli", "none"],
+        default="tam",
+        help="3-tier alarm threshold profile embedded in threshold.json (default: tam)",
     )
 
     args = parser.parse_args()
@@ -359,6 +377,12 @@ def main() -> None:
             f"{name}: {len(splits[name]):,}"
         )
 
+    tiered_quantiles = None
+    if args.tiered_profile == "tam":
+        tiered_quantiles = TAM_ADAPTIF_TIERED_QUANTILES
+    elif args.tiered_profile == "dengeli":
+        tiered_quantiles = DENGELI_ADAPTIF_TIERED_QUANTILES
+
     loaded = train_initial_bundle(
         splits["normal_training"],
         splits["normal_validation"],
@@ -368,6 +392,8 @@ def main() -> None:
         bundle_id=args.bundle_id,
         numeric_transform=args.numeric_transform,
         feature_profile=args.feature_profile,
+        confidence_quantile=args.confidence_quantile,
+        tiered_quantiles=tiered_quantiles,
     )
 
     print("\nTRAINING COMPLETED")
@@ -400,6 +426,12 @@ def main() -> None:
     print(
         f"Initial threshold: {loaded.decider.threshold:.10g}"
     )
+    if loaded.decider.tiered_thresholds is not None:
+        tt = loaded.decider.tiered_thresholds
+        print(
+            "Tiered thresholds (Red / Orange / Yellow): "
+            f"{tt['tau_high']:.6g} / {tt['tau_mid']:.6g} / {tt['tau_low']:.6g}"
+        )
 
     print(
         f"Numeric transform: "

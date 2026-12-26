@@ -21,7 +21,7 @@ def test_default_parameters():
 
     assert config["learning_rate"] == 0.001
     assert config["train_batch_size"] == 256
-    assert config["threshold_quantile"] == 0.999
+    assert config["threshold_quantile"] == 0.995
 
 
 @pytest.mark.parametrize(

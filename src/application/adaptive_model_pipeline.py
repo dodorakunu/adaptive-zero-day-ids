@@ -15,6 +15,11 @@ from src.config_loader import validate_config
 from src.contracts import DriftEvent, FeatureVector, TrafficRecord
 from src.drift.adwin_detector import ADWINDetector
 from src.registry.bundle_store import BundleStore, LoadedBundle
+from src.threshold.adaptive_threshold import (
+    AdaptiveTieredThresholdManager,
+    TieredAdaptationPolicy,
+)
+from src.threshold.alarm_confirmation import CausalTieredAlarmConfirmer
 from src.threshold.sample_selector import ConfidenceSampleSelector
 
 
@@ -36,6 +41,13 @@ class AdaptiveModelPipeline:
         min_post_drift_samples: int | None = None,
         adaptation_cooldown_records: int = 25_000,
         rejection_cooldown_records: int | None = None,
+        confidence_quantile: float = 0.95,
+        replay_mix_ratio: float = 1.0,
+        alarm_confirmer: CausalTieredAlarmConfirmer | None = None,
+        freeze_adaptation_on_confirmed_burst: bool = False,
+        min_burst_alarms_to_freeze: int = 1,
+        adaptive_tiered_thresholds: bool | None = None,
+        tiered_policy: TieredAdaptationPolicy | None = None,
     ) -> None:
         validate_config(dict(config))
         if not isinstance(run_id, str) or not run_id.strip():
@@ -75,6 +87,64 @@ class AdaptiveModelPipeline:
             )
         )
 
+        self.alarm_confirmer = alarm_confirmer
+        self.freeze_adaptation_on_confirmed_burst = bool(freeze_adaptation_on_confirmed_burst)
+        if type(min_burst_alarms_to_freeze) is not int or min_burst_alarms_to_freeze <= 0:
+            raise ValueError("min_burst_alarms_to_freeze must be a positive integer")
+        self.min_burst_alarms_to_freeze = min_burst_alarms_to_freeze
+        self._window_burst_alarms = 0
+
+        if adaptive_tiered_thresholds is None:
+            self.adaptive_tiered_thresholds = (
+                self.alarm_confirmer is not None
+                and bool(self.config["threshold_adaptation"])
+            )
+        else:
+            if type(adaptive_tiered_thresholds) is not bool:
+                raise ValueError("adaptive_tiered_thresholds must be a boolean or None")
+            if adaptive_tiered_thresholds and self.alarm_confirmer is None:
+                raise ValueError("adaptive_tiered_thresholds=True requires an alarm_confirmer")
+            self.adaptive_tiered_thresholds = adaptive_tiered_thresholds
+
+        self.tiered_policy: TieredAdaptationPolicy | None = None
+        self.tiered_manager: AdaptiveTieredThresholdManager | None = None
+        self._tiered_state: dict[str, Any] | None = None
+        self._bundle_tiered_snapshots: dict[str, dict[str, Any]] = {}
+        if self.alarm_confirmer is not None:
+            self.tiered_policy = (
+                tiered_policy
+                if tiered_policy is not None
+                else TieredAdaptationPolicy.from_config(
+                    self.config,
+                    min_samples=self.min_post_drift_samples,
+                    freeze_on_confirmed_burst=self.freeze_adaptation_on_confirmed_burst,
+                    min_burst_alarms_to_freeze=self.min_burst_alarms_to_freeze,
+                    enabled=self.adaptive_tiered_thresholds,
+                )
+            )
+            self.tiered_manager = AdaptiveTieredThresholdManager(self.tiered_policy)
+            cfg_tiered = self.alarm_confirmer.config.to_tiered_dict()
+            bundle_tiered = loaded_bundle.decider.tiered_thresholds or {}
+            decider_cal_summary = loaded_bundle.decider.to_dict().get("calibration_summary") or {}
+            init_ref_med = bundle_tiered.get(
+                "initial_reference_median",
+                decider_cal_summary.get("median_score"),
+            )
+            self._tiered_state = self.tiered_manager.build_initial_state(
+                tau_high=float(cfg_tiered["tau_high"]),
+                tau_mid=float(cfg_tiered["tau_mid"]),
+                tau_low=float(cfg_tiered["tau_low"]),
+                quantiles=cfg_tiered.get("quantiles") or bundle_tiered.get("quantiles"),
+                initial_thresholds={
+                    "tau_high": bundle_tiered.get("initial_tau_high", cfg_tiered["tau_high"]),
+                    "tau_mid": bundle_tiered.get("initial_tau_mid", cfg_tiered["tau_mid"]),
+                    "tau_low": bundle_tiered.get("initial_tau_low", cfg_tiered["tau_low"]),
+                },
+                allowed_ranges=bundle_tiered.get("allowed_ranges"),
+                initial_reference_median=float(init_ref_med) if init_ref_med is not None else None,
+            )
+            self._bundle_tiered_snapshots[loaded_bundle.bundle.bundle_id] = dict(self._tiered_state)
+
         self.adapter = (
             adapter
             if adapter is not None
@@ -83,6 +153,9 @@ class AdaptiveModelPipeline:
                 config=self.config,
                 policy=policy,
                 threshold_mode=threshold_mode,
+                replay_mix_ratio=replay_mix_ratio,
+                confidence_quantile=confidence_quantile,
+                tiered_policy=self.tiered_policy,
             )
         )
 
@@ -102,10 +175,13 @@ class AdaptiveModelPipeline:
         self.total_anomalies = 0
         self.total_drifts = 0
         self.total_cooldown_skips = 0
+        self.total_burst_freezes = 0
         self.total_activations = 0
         self.total_rejections = 0
         self.total_skips = 0
         self.total_rollbacks = 0
+        self.total_tiered_updates = 0
+        self.total_tiered_skips = 0
 
     def _create_detector(self, loaded: LoadedBundle) -> ADWINDetector:
         return ADWINDetector(
@@ -136,11 +212,93 @@ class AdaptiveModelPipeline:
             preprocessing_id=loaded.bundle.preprocessing_id,
         )
 
-    def _refresh_components(self, loaded: LoadedBundle) -> None:
+    def _sync_tiered_thresholds(
+        self,
+        tiered_state: Mapping[str, Any],
+        *,
+        seq: int | None,
+        reason: str,
+        snapshot_bundle_id: str | None = None,
+    ) -> bool:
+        if self.alarm_confirmer is None or self.tiered_manager is None:
+            return False
+        normalized = self.tiered_manager.build_initial_state(
+            tau_high=float(tiered_state["tau_high"]),
+            tau_mid=float(tiered_state["tau_mid"]),
+            tau_low=float(tiered_state["tau_low"]),
+            quantiles=(
+                tiered_state.get("quantiles")
+                if isinstance(tiered_state.get("quantiles"), Mapping)
+                else (self._tiered_state.get("quantiles") if self._tiered_state else None)
+            ),
+            initial_thresholds={
+                "tau_high": tiered_state.get(
+                    "initial_tau_high",
+                    self._tiered_state["initial_tau_high"] if self._tiered_state else tiered_state["tau_high"],
+                ),
+                "tau_mid": tiered_state.get(
+                    "initial_tau_mid",
+                    self._tiered_state["initial_tau_mid"] if self._tiered_state else tiered_state["tau_mid"],
+                ),
+                "tau_low": tiered_state.get(
+                    "initial_tau_low",
+                    self._tiered_state["initial_tau_low"] if self._tiered_state else tiered_state["tau_low"],
+                ),
+            },
+            allowed_ranges=(
+                tiered_state.get("allowed_ranges")
+                if isinstance(tiered_state.get("allowed_ranges"), Mapping)
+                else (self._tiered_state.get("allowed_ranges") if self._tiered_state else None)
+            ),
+            initial_reference_median=(
+                float(tiered_state["initial_reference_median"])
+                if tiered_state.get("initial_reference_median") is not None
+                else (
+                    float(self._tiered_state["initial_reference_median"])
+                    if self._tiered_state and self._tiered_state.get("initial_reference_median") is not None
+                    else None
+                )
+            ),
+        )
+        self._tiered_state = normalized
+        if snapshot_bundle_id is not None:
+            self._bundle_tiered_snapshots[snapshot_bundle_id] = dict(normalized)
+        return self.alarm_confirmer.update_thresholds(
+            tau_high=float(normalized["tau_high"]),
+            tau_mid=float(normalized["tau_mid"]),
+            tau_low=float(normalized["tau_low"]),
+            seq=seq,
+            reason=reason,
+        )
+
+    def _refresh_components(
+        self,
+        loaded: LoadedBundle,
+        *,
+        seq: int | None = None,
+        reason: str = "bundle_refresh",
+    ) -> bool:
         self.active_loaded = loaded
         self.detector = self._create_detector(loaded)
         self.selector = self._create_selector(loaded)
         self.sample_pool = self._create_sample_pool(loaded, self.selector)
+        if self.alarm_confirmer is not None and (
+            self.adaptive_tiered_thresholds or reason.startswith("rollback")
+        ):
+            if loaded.decider.tiered_thresholds is not None:
+                return self._sync_tiered_thresholds(
+                    loaded.decider.tiered_thresholds,
+                    seq=seq,
+                    reason=reason,
+                    snapshot_bundle_id=loaded.bundle.bundle_id,
+                )
+            if loaded.bundle.bundle_id in self._bundle_tiered_snapshots:
+                return self._sync_tiered_thresholds(
+                    self._bundle_tiered_snapshots[loaded.bundle.bundle_id],
+                    seq=seq,
+                    reason=reason,
+                )
+        return False
 
     def seed_replay_anchors(
         self,
@@ -188,8 +346,13 @@ class AdaptiveModelPipeline:
         preprocessing_id: str,
         latency_ns: int,
         emit_detection: bool = True,
+        timestamp_us: int | None = None,
+        source_ip: str | None = None,
+        dst_ip: str | None = None,
+        dst_port: int | None = None,
+        protocol: int | None = None,
     ) -> dict[str, Any]:
-        """Run M06 classify, M04 drift update, M05 replay/pool/adaptation on a scored vector."""
+        """Run M06 classify (+ optional 3-tier causal confirmation), M04 drift, M05 adaptation."""
         if type(seq) is not int or seq < 0:
             raise ValueError("seq must be a non-negative integer")
         if seq < self.active_loaded.bundle.valid_from_seq:
@@ -212,6 +375,25 @@ class AdaptiveModelPipeline:
             detection = None
             decision = self.active_loaded.decider.classify(score)
 
+        alarm_tier = "red" if decision == "anomaly" else "normal"
+        burst_confirmed = False
+        if self.alarm_confirmer is not None and timestamp_us is not None and source_ip is not None:
+            tiered = self.alarm_confirmer.evaluate(
+                score,
+                timestamp_us=timestamp_us,
+                source_ip=source_ip,
+                dst_ip=dst_ip,
+                dst_port=dst_port,
+                protocol=protocol,
+            )
+            decision = "anomaly" if tiered.is_anomaly else "normal"
+            alarm_tier = tiered.tier
+            burst_confirmed = tiered.is_burst_confirmed
+            if detection is not None and detection.decision != decision:
+                from dataclasses import replace
+
+                detection = replace(detection, decision=decision)
+
         self.total_records += 1
         if decision == "anomaly":
             self.total_anomalies += 1
@@ -219,17 +401,21 @@ class AdaptiveModelPipeline:
 
         drift_event = self.detector.update(score, seq=seq)
         adaptation_result: AdaptationResult | None = None
+        tiered_update: dict[str, Any] | None = None
 
         if drift_event is not None:
             self.total_drifts += 1
-            if bool(self.config["model_adaptation"]):
+            if bool(self.config["model_adaptation"]) or self.adaptive_tiered_thresholds:
                 if seq < self.cooldown_until_seq:
                     self.total_cooldown_skips += 1
                 else:
                     self.sample_pool.clear()
+                    self._window_burst_alarms = 0
                     self.pending_drift = drift_event
 
         elif self.pending_drift is not None:
+            if burst_confirmed:
+                self._window_burst_alarms += 1
             self.sample_pool.observe(
                 vector_values,
                 score,
@@ -237,38 +423,162 @@ class AdaptiveModelPipeline:
             )
 
             if self.sample_pool.is_window_ready(self.min_post_drift_samples):
-                accepted_vectors = self.sample_pool.snapshot_vectors()
-                window_stats = self.sample_pool.stats()
-                adaptation_result = self.adapter.adapt(
-                    active_loaded=self.active_loaded,
-                    post_drift_vectors=accepted_vectors,
-                    window_stats=window_stats,
-                    replay_buffer=self.replay_buffer,
-                    valid_from_seq=seq + 1,
-                    drift_event=self.pending_drift,
-                )
+                if (
+                    self.freeze_adaptation_on_confirmed_burst
+                    and self._window_burst_alarms >= self.min_burst_alarms_to_freeze
+                ):
+                    from datetime import datetime, timezone
+                    from uuid import uuid4
+                    from src.contracts import UpdateEvent
 
-                if adaptation_result.activated and adaptation_result.loaded_bundle is not None:
-                    self.total_activations += 1
-                    if accepted_vectors.shape[0] > 0:
-                        self.replay_buffer.add_batch(
-                            accepted_vectors,
-                            preprocessing_id=self.active_loaded.bundle.preprocessing_id,
-                        )
-                    self._refresh_components(adaptation_result.loaded_bundle)
-                    self.cooldown_until_seq = seq + 1 + self.adaptation_cooldown_records
-                elif adaptation_result.event.status == "skipped":
-                    self.total_skips += 1
-                else:
+                    self.total_burst_freezes += 1
                     self.total_rejections += 1
+                    if self.adaptive_tiered_thresholds:
+                        self.total_tiered_skips += 1
+                        tiered_update = {
+                            "status": "skipped",
+                            "reason": "confirmed_attack_burst_freeze",
+                            "confirmed_burst_alarms": self._window_burst_alarms,
+                        }
                     self.cooldown_until_seq = seq + 1 + self.rejection_cooldown_records
+                    freeze_event = UpdateEvent(
+                        update_id=f"upd-{uuid4().hex[:12]}",
+                        drift_id=self.pending_drift.drift_id,
+                        old_bundle_id=self.active_loaded.bundle.bundle_id,
+                        candidate_id=f"bundle-frozen-{uuid4().hex[:8]}",
+                        status="rejected",
+                        validation_summary={
+                            "reason": "confirmed_attack_burst_freeze",
+                            "confirmed_burst_alarms_in_window": self._window_burst_alarms,
+                        },
+                        updated_at=datetime.now(timezone.utc),
+                    )
+                    adaptation_result = AdaptationResult(
+                        event=freeze_event,
+                        loaded_bundle=None,
+                        activated=False,
+                    )
+                elif bool(self.config["model_adaptation"]):
+                    accepted_vectors = self.sample_pool.snapshot_vectors()
+                    raw_window_scores = self.sample_pool.snapshot_scores()
+                    window_stats = self.sample_pool.stats()
+                    adaptation_result = self.adapter.adapt(
+                        active_loaded=self.active_loaded,
+                        post_drift_vectors=accepted_vectors,
+                        window_stats=window_stats,
+                        replay_buffer=self.replay_buffer,
+                        valid_from_seq=seq + 1,
+                        drift_event=self.pending_drift,
+                        current_tiered_thresholds=(
+                            self._tiered_state if self.adaptive_tiered_thresholds else None
+                        ),
+                        post_drift_raw_scores=raw_window_scores,
+                    )
+
+                    if adaptation_result.activated and adaptation_result.loaded_bundle is not None:
+                        self.total_activations += 1
+                        if accepted_vectors.shape[0] > 0:
+                            self.replay_buffer.add_batch(
+                                accepted_vectors,
+                                preprocessing_id=self.active_loaded.bundle.preprocessing_id,
+                            )
+                        tiered_changed = self._refresh_components(
+                            adaptation_result.loaded_bundle,
+                            seq=seq + 1,
+                            reason="model_adaptation_recalibration",
+                        )
+                        if self.adaptive_tiered_thresholds and self._tiered_state is not None:
+                            if tiered_changed:
+                                self.total_tiered_updates += 1
+                            else:
+                                self.total_tiered_skips += 1
+                            tiered_update = {
+                                "status": "proposed" if tiered_changed else "skipped",
+                                "reason": (
+                                    "model_adaptation_recalibration"
+                                    if tiered_changed
+                                    else "thresholds_unchanged"
+                                ),
+                                "seq": seq + 1,
+                                "new_tiered_thresholds": {
+                                    "tau_high": float(self._tiered_state["tau_high"]),
+                                    "tau_mid": float(self._tiered_state["tau_mid"]),
+                                    "tau_low": float(self._tiered_state["tau_low"]),
+                                },
+                            }
+                        self.cooldown_until_seq = seq + 1 + self.adaptation_cooldown_records
+                    elif adaptation_result.event.status == "skipped":
+                        self.total_skips += 1
+                    else:
+                        self.total_rejections += 1
+                        self.cooldown_until_seq = seq + 1 + self.rejection_cooldown_records
+                        rejection_reason = str(
+                            adaptation_result.event.validation_summary.get("reason", "")
+                        )
+                        poisoning_reasons = {
+                            "high_anomaly_ratio",
+                            "low_confidence_ratio",
+                            "insufficient_accepted_samples",
+                            "non_finite_training_loss",
+                        }
+                        if (
+                            self.adaptive_tiered_thresholds
+                            and self.tiered_manager is not None
+                            and self._tiered_state is not None
+                            and rejection_reason not in poisoning_reasons
+                        ):
+                            proposed = self.tiered_manager.propose_update(
+                                self.active_loaded.decider,
+                                self._tiered_state,
+                                raw_window_scores,
+                                drift_detected=True,
+                                valid_from_seq=seq + 1,
+                                confirmed_burst_alarms=self._window_burst_alarms,
+                            )
+                            tiered_update = proposed
+                            if proposed["status"] == "proposed":
+                                self._sync_tiered_thresholds(
+                                    proposed["tiered_state"],
+                                    seq=seq + 1,
+                                    reason="drift_tiered_threshold_adaptation",
+                                )
+                                self.total_tiered_updates += 1
+                            else:
+                                self.total_tiered_skips += 1
+                elif (
+                    self.adaptive_tiered_thresholds
+                    and self.tiered_manager is not None
+                    and self._tiered_state is not None
+                ):
+                    raw_window_scores = self.sample_pool.snapshot_scores()
+                    proposed = self.tiered_manager.propose_update(
+                        self.active_loaded.decider,
+                        self._tiered_state,
+                        raw_window_scores,
+                        drift_detected=True,
+                        valid_from_seq=seq + 1,
+                        confirmed_burst_alarms=self._window_burst_alarms,
+                    )
+                    tiered_update = proposed
+                    if proposed["status"] == "proposed":
+                        self._sync_tiered_thresholds(
+                            proposed["tiered_state"],
+                            seq=seq + 1,
+                            reason="drift_tiered_threshold_adaptation",
+                        )
+                        self.total_tiered_updates += 1
+                        self.cooldown_until_seq = seq + 1 + self.adaptation_cooldown_records
+                    else:
+                        self.total_tiered_skips += 1
+                        self.cooldown_until_seq = seq + 1 + self.rejection_cooldown_records
 
                 self.pending_drift = None
                 self.sample_pool.clear()
+                self._window_burst_alarms = 0
 
         else:
             selection = self.selector.select(score)
-            if selection.accepted:
+            if selection.accepted and not burst_confirmed:
                 self.replay_buffer.add(
                     vector_values,
                     preprocessing_id=preprocessing_id,
@@ -277,9 +587,12 @@ class AdaptiveModelPipeline:
         return {
             "seq": seq,
             "decision": decision,
+            "alarm_tier": alarm_tier,
+            "burst_confirmed": burst_confirmed,
             "detection": detection,
             "drift_event": drift_event,
             "update_event": adaptation_result.event if adaptation_result is not None else None,
+            "tiered_update": tiered_update,
             "adaptation_pending": self.pending_drift is not None,
             "active_bundle_id": self.active_loaded.bundle.bundle_id,
             "replay_size": self.replay_buffer.size,
@@ -315,6 +628,11 @@ class AdaptiveModelPipeline:
         batch_size: int = 128,
         record_ids: Sequence[str] | None = None,
         keep_detections: bool = False,
+        timestamps_us: Sequence[int] | NDArray[np.integer] | None = None,
+        source_ips: Sequence[str] | NDArray[np.str_] | None = None,
+        dst_ips: Sequence[str] | NDArray[np.str_] | None = None,
+        dst_ports: Sequence[int] | NDArray[np.integer] | None = None,
+        protocols: Sequence[int] | NDArray[np.integer] | None = None,
     ) -> dict[str, Any]:
         """Process a chronological 2D feature matrix via causal micro-batches (SDD 4.7).
 
@@ -336,11 +654,18 @@ class AdaptiveModelPipeline:
             raise ValueError("record_ids length must match matrix row count")
 
         n = int(array.shape[0])
+        has_meta = timestamps_us is not None and source_ips is not None
+        has_dst_meta = has_meta and dst_ips is not None and dst_ports is not None and protocols is not None
+        if has_meta and (len(timestamps_us) != n or len(source_ips) != n):
+            raise ValueError("timestamps_us and source_ips must match matrix row count")
+
         scores = np.empty(n, dtype=np.float64)
         thresholds = np.empty(n, dtype=np.float64)
         decisions = np.empty(n, dtype=np.bool_)
+        alarm_tiers = np.empty(n, dtype="<U12")
         drift_events: list[DriftEvent] = []
         update_events = []
+        tiered_updates: list[dict[str, Any]] = []
         detections = []
         bundle_transitions: list[tuple[int, str]] = [
             (start_seq, self.active_loaded.bundle.bundle_id)
@@ -375,16 +700,24 @@ class AdaptiveModelPipeline:
                     preprocessing_id=prep_id,
                     latency_ns=per_item_ns,
                     emit_detection=keep_detections,
+                    timestamp_us=int(timestamps_us[idx]) if has_meta else None,
+                    source_ip=str(source_ips[idx]) if has_meta else None,
+                    dst_ip=str(dst_ips[idx]) if has_dst_meta else None,
+                    dst_port=int(dst_ports[idx]) if has_dst_meta else None,
+                    protocol=int(protocols[idx]) if has_dst_meta else None,
                 )
                 scores[idx] = sc
                 thresholds[idx] = thr
                 decisions[idx] = out["decision"] == "anomaly"
+                alarm_tiers[idx] = out["alarm_tier"]
                 if keep_detections:
                     detections.append(out["detection"])
                 if out["drift_event"] is not None:
                     drift_events.append(out["drift_event"])
                 if out["update_event"] is not None:
                     update_events.append(out["update_event"])
+                if out["tiered_update"] is not None:
+                    tiered_updates.append(out["tiered_update"])
                 advanced = i + 1
                 if self.active_loaded.bundle.bundle_id != bundle_before:
                     bundle_transitions.append((seq + 1, self.active_loaded.bundle.bundle_id))
@@ -398,8 +731,10 @@ class AdaptiveModelPipeline:
             "scores": scores,
             "thresholds": thresholds,
             "decisions": decisions,
+            "alarm_tiers": alarm_tiers,
             "drift_events": drift_events,
             "update_events": update_events,
+            "tiered_updates": tiered_updates,
             "detections": detections,
             "bundle_transitions": bundle_transitions,
             "inference_seconds": inference_seconds,
@@ -415,14 +750,18 @@ class AdaptiveModelPipeline:
             drift_id=self.pending_drift.drift_id if self.pending_drift is not None else None,
         )
         if result.loaded_bundle is not None:
-            self._refresh_components(result.loaded_bundle)
+            self._refresh_components(
+                result.loaded_bundle,
+                seq=self.last_seq,
+                reason=f"rollback:{reason}",
+            )
             self.pending_drift = None
             self.cooldown_until_seq = 0
             self.total_rollbacks += 1
         return result
 
     def summary(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "run_id": self.run_id,
             "active_bundle_id": self.active_loaded.bundle.bundle_id,
             "active_model_id": self.active_loaded.bundle.model_id,
@@ -431,11 +770,18 @@ class AdaptiveModelPipeline:
             "total_anomalies": self.total_anomalies,
             "total_drifts": self.total_drifts,
             "total_cooldown_skips": self.total_cooldown_skips,
+            "total_burst_freezes": self.total_burst_freezes,
             "total_activations": self.total_activations,
             "total_rejections": self.total_rejections,
             "total_skips": self.total_skips,
             "total_rollbacks": self.total_rollbacks,
+            "adaptive_tiered_thresholds": self.adaptive_tiered_thresholds,
+            "total_tiered_updates": self.total_tiered_updates,
+            "total_tiered_skips": self.total_tiered_skips,
             "adaptation_pending": self.pending_drift is not None,
             "cooldown_until_seq": self.cooldown_until_seq,
             "replay_buffer": self.replay_buffer.summary(),
         }
+        if self.alarm_confirmer is not None:
+            out["alarm_confirmer"] = self.alarm_confirmer.summary()
+        return out

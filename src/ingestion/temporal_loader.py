@@ -527,6 +527,13 @@ def load_temporal_splits(
                 "records": enriched_records,
                 "labels": ordered_labels,
                 "available_at_us": ordered_available_times,
+                "connection_metadata": {
+                    "avail_us": history_frame["available_at_us"].to_numpy(dtype=np.int64),
+                    "src_ip": history_frame["source_ip"].astype("string").str.strip().to_numpy(dtype="<U45"),
+                    "dst_ip": history_frame["destination_ip"].astype("string").str.strip().to_numpy(dtype="<U45"),
+                    "dst_port": pd.to_numeric(history_frame["destination_port"]).to_numpy(dtype=np.int32),
+                    "proto": pd.to_numeric(history_frame["protocol"]).to_numpy(dtype=np.int16),
+                },
             }
 
             print(
