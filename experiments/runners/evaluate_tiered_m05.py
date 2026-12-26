@@ -44,6 +44,7 @@ from src.ingestion.temporal_loader import load_temporal_splits
 from src.preprocessing.temporal_features import compute_availability_us
 from src.preprocessing.transformer import FeatureTransformer, fit_preprocessing_records
 from src.registry.bundle_store import BundleStore
+from src.threshold.adaptive_threshold import TieredAdaptationPolicy
 from src.threshold.alarm_confirmation import (
     CausalTieredAlarmConfirmer,
     TieredConfirmationConfig,
@@ -331,6 +332,8 @@ def run_profile(
     replay_mix_ratio: float,
     tiered_kwargs: dict[str, Any] | None,
     freeze_on_burst: bool,
+    adaptive_tiered: bool = False,
+    tiered_update_mode: str = "median_scaled",
 ) -> dict[str, Any]:
     cfg = dict(base_config)
     cfg["model_adaptation"] = True
@@ -354,13 +357,23 @@ def run_profile(
             loaded = iso_store.load_bundle(base_bundle_id, device=str(cfg["device"]))
             cal_scores = loaded.scorer.score_batch(cal_mat, batch_size=1024)
 
-            if confidence_quantile != 0.95:
+            if confidence_quantile != 0.95 or (tiered_kwargs is not None and adaptive_tiered):
+                tq = (
+                    {
+                        "high": float(tiered_kwargs["q_high"]),
+                        "mid": float(tiered_kwargs["q_mid"]),
+                        "low": float(tiered_kwargs["q_low"]),
+                    }
+                    if tiered_kwargs is not None
+                    else None
+                )
                 thr_meta = calibrate_initial_threshold(
                     cal_scores,
                     model_id=loaded.bundle.model_id,
                     quantile=0.999,
                     confidence_quantile=confidence_quantile,
                     valid_from_seq=0,
+                    tiered_quantiles=tq,
                 )
                 thr_id, _, _ = iso_store.save_threshold(thr_meta)
                 new_bid = f"{base_bundle_id}-{name}"
@@ -374,9 +387,16 @@ def run_profile(
                 loaded = iso_store.activate_bundle(new_bid, device=str(cfg["device"]))
 
             confirmer = None
+            tiered_policy = None
             if tiered_kwargs is not None:
                 t_cfg = TieredConfirmationConfig.from_calibration_scores(cal_scores, **tiered_kwargs)
                 confirmer = CausalTieredAlarmConfirmer(t_cfg)
+                tiered_policy = TieredAdaptationPolicy.from_config(
+                    cfg,
+                    update_mode=tiered_update_mode,  # type: ignore[arg-type]
+                    freeze_on_confirmed_burst=freeze_on_burst,
+                    enabled=adaptive_tiered,
+                )
 
             pipeline = AdaptiveModelPipeline(
                 loaded_bundle=loaded,
@@ -390,6 +410,8 @@ def run_profile(
                 alarm_confirmer=confirmer,
                 freeze_adaptation_on_confirmed_burst=freeze_on_burst,
                 min_burst_alarms_to_freeze=1,
+                adaptive_tiered_thresholds=adaptive_tiered if confirmer is not None else False,
+                tiered_policy=tiered_policy,
             )
             pipeline.seed_replay_anchors(cal_mat)
 
@@ -409,10 +431,12 @@ def run_profile(
             m["rejections"] = pipeline.total_rejections
             m["cooldown_skips"] = pipeline.total_cooldown_skips
             m["burst_freezes"] = pipeline.total_burst_freezes
+            m["tiered_updates"] = pipeline.total_tiered_updates
             m["stream_ms_per_record"] = stream["total_seconds"] * 1000.0 / len(labels)
             m["tier_breakdown"] = _tier_breakdown(stream["alarm_tiers"], np.asarray(labels))
             if confirmer is not None:
                 m["tiered_thresholds"] = confirmer.summary()["thresholds"]
+                m["initial_tiered_thresholds"] = confirmer.initial_thresholds
             if split_name == "reference_validation":
                 post_prev = pipeline.active_loaded.scorer.score_batch(prev_mat, batch_size=1024)
                 m["post_adaptation_pzt_fpr"] = float(
@@ -430,9 +454,9 @@ def plot_results(profiles: dict[str, Any], out_path: Path) -> None:
     names = list(profiles.keys())
     display = {
         "eski_m05": "Eski M05\n(Tek Eşik)",
-        "iki_basamak_kt": "2 Basamaklı\n(Kır + Tur)",
-        "uc_basamak_tam": "3 Basamaklı\n(Kır+Tur+Sarı)",
-        "uc_basamak_dengeli": "3 Basamaklı\n(Dengeli)",
+        "uc_basamak_dengeli": "3 Basamaklı\nDengeli (Sabit)",
+        "dengeli_adaptif_median": "3 Basamaklı\nDengeli (Adaptif)",
+        "tam_adaptif_median": "Tam Adaptif\n(Ana Sistem)",
     }
 
     plt.rcParams.update({
@@ -478,9 +502,10 @@ def plot_results(profiles: dict[str, Any], out_path: Path) -> None:
     ax.grid(axis="y", alpha=0.25)
     ax.legend(loc="upper left", fontsize=7.3, framealpha=0.95)
 
-    # Panel B: Per-Tier Breakdown for the 3-Basamaklı System (TP & FP by Traffic Light Color!)
+    # Panel B: Per-Tier Breakdown for the Main System (TP & FP by Traffic Light Color!)
     ax = axes[1]
-    tb = profiles["uc_basamak_dengeli"]["reference_validation"]["tier_breakdown"]
+    primary_key = "tam_adaptif_median" if "tam_adaptif_median" in profiles else names[-1]
+    tb = profiles[primary_key]["reference_validation"]["tier_breakdown"]
     tiers_show = ["red", "orange", "orange_ddos", "yellow"]
     t_labels = ["Kırmızı\n(Tek Akış)", "Turuncu\n(Kaynak %40)", "Turuncu-DDoS\n(Hedef ≥3 IP)", "Sarı\n(Saf %95)"]
     t_colors = ["#dc2626", "#f97316", "#d97706", "#eab308"]
@@ -596,27 +621,7 @@ def main() -> None:
         ("eski_m05", dict(
             confidence_quantile=0.95, min_confidence_ratio=0.80, max_anomaly_ratio=0.05,
             adapt_lr=1e-4, adapt_max_epochs=5, replay_mix_ratio=1.0,
-            tiered_kwargs=None, freeze_on_burst=False,
-        )),
-        ("iki_basamak_kt", dict(
-            confidence_quantile=0.80, min_confidence_ratio=0.70, max_anomaly_ratio=0.02,
-            adapt_lr=5e-5, adapt_max_epochs=3, replay_mix_ratio=1.5,
-            tiered_kwargs=dict(
-                q_high=0.999, q_mid=0.975, q_low=0.880,
-                enable_red=True, enable_orange=True, enable_ddos_channel=True, enable_yellow=False,
-                mid_min_hits=10, mid_min_ratio=0.40,
-            ),
-            freeze_on_burst=True,
-        )),
-        ("uc_basamak_tam", dict(
-            confidence_quantile=0.80, min_confidence_ratio=0.70, max_anomaly_ratio=0.02,
-            adapt_lr=5e-5, adapt_max_epochs=3, replay_mix_ratio=1.5,
-            tiered_kwargs=dict(
-                q_high=0.999, q_mid=0.975, q_low=0.880,
-                enable_red=True, enable_orange=True, enable_ddos_channel=True, enable_yellow=True,
-                mid_min_hits=10, mid_min_ratio=0.40, low_min_hits=15, low_min_ratio=0.95,
-            ),
-            freeze_on_burst=True,
+            tiered_kwargs=None, freeze_on_burst=False, adaptive_tiered=False,
         )),
         ("uc_basamak_dengeli", dict(
             confidence_quantile=0.80, min_confidence_ratio=0.70, max_anomaly_ratio=0.02,
@@ -626,7 +631,27 @@ def main() -> None:
                 enable_red=True, enable_orange=True, enable_ddos_channel=True, enable_yellow=True,
                 mid_min_hits=10, mid_min_ratio=0.40, low_min_hits=15, low_min_ratio=0.95,
             ),
-            freeze_on_burst=True,
+            freeze_on_burst=True, adaptive_tiered=False,
+        )),
+        ("dengeli_adaptif_median", dict(
+            confidence_quantile=0.80, min_confidence_ratio=0.70, max_anomaly_ratio=0.02,
+            adapt_lr=5e-5, adapt_max_epochs=3, replay_mix_ratio=1.5,
+            tiered_kwargs=dict(
+                q_high=0.9995, q_mid=0.980, q_low=0.890,
+                enable_red=True, enable_orange=True, enable_ddos_channel=True, enable_yellow=True,
+                mid_min_hits=10, mid_min_ratio=0.40, low_min_hits=15, low_min_ratio=0.95,
+            ),
+            freeze_on_burst=True, adaptive_tiered=True, tiered_update_mode="median_scaled",
+        )),
+        ("tam_adaptif_median", dict(
+            confidence_quantile=0.80, min_confidence_ratio=0.70, max_anomaly_ratio=0.02,
+            adapt_lr=5e-5, adapt_max_epochs=3, replay_mix_ratio=1.5,
+            tiered_kwargs=dict(
+                q_high=0.999, q_mid=0.975, q_low=0.880,
+                enable_red=True, enable_orange=True, enable_ddos_channel=True, enable_yellow=True,
+                mid_min_hits=10, mid_min_ratio=0.40, low_min_hits=15, low_min_ratio=0.95,
+            ),
+            freeze_on_burst=True, adaptive_tiered=True, tiered_update_mode="median_scaled",
         )),
     ]
 

@@ -59,12 +59,25 @@ python -m scripts.split_dataset
 # Fit preprocessing parameters on normal training traffic
 python -m scripts.fit_preprocessing
 
-# Train initial static Autoencoder, calibrate threshold, and activate bundle
+# Train initial Tam Adaptif (Median) Autoencoder bundle (connection_history_v1, log1p, Q80, 3-tier Q99.9/Q97.5/Q88)
 python -m scripts.train_static_prototype
+
+# Run unified adaptive IDS pipeline (M01-M08, M10) with active Tam Adaptif (Median) bundle
+python -m scripts.run_adaptive_ids
+
+# Launch M09 operator dashboard
+streamlit run src/ui/streamlit_app.py
 
 # Run tests
 pytest
 ```
+
+## Active Main System Profile (`Tam — Adaptif (Median)`)
+
+- **Config:** `config/tam_adaptif.json` (active bundle: `bundle-tam-adaptif-median`)
+- **Features & Model:** `connection_history_v1` (18 features, `log1p`), Symmetric Autoencoder (`18 → 64 → 32 → 8`)
+- **3-Tier Causal Alarm Confirmation:** Red (`Q99.9`, single-flow), Orange (`Q97.5`, source/DDoS burst), Yellow (`Q88.0`, dense burst)
+- **Adaptive Tiered Thresholds:** Median-scaled per-tier EMA (`alpha`: `0.12 / 0.20 / 0.12`, asymmetric safety bounds, anti-forgetting anchor envelope, burst freeze anti-poisoning lock, atomic bundle rollback)
 
 ## Project Status
 

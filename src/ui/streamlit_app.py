@@ -66,6 +66,11 @@ def main() -> None:
                 f"(`{reg['numeric_transform']}`) · d={reg['input_dim']}→{reg['latent_dim']}"
             )
             st.sidebar.caption(f"Eşik (τ): `{reg['threshold']:.6f}` · Geçmiş: `{len(reg['history'])}`")
+            if reg.get("tiered_thresholds"):
+                tt = reg["tiered_thresholds"]
+                st.sidebar.caption(
+                    f"3-Basamak (Kır/Tur/Sar): `{tt['tau_high']:.5f}` / `{tt['tau_mid']:.5f}` / `{tt['tau_low']:.5f}`"
+                )
         if reg.get("can_rollback"):
             if st.sidebar.button("Önceki Pakete Geri Al (Rollback)", type="secondary"):
                 try:

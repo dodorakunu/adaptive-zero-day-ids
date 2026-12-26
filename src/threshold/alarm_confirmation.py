@@ -27,9 +27,9 @@ with index `j <= i` and timestamp `t_j in [t_i - window_seconds, t_i]`.
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from math import isfinite
+from math import isclose, isfinite
 from typing import Any, Literal
 
 import numpy as np
@@ -76,6 +76,9 @@ class TieredConfirmationConfig:
     low_min_hits: int = 15
     low_min_ratio: float = 0.95
     prune_interval: int = 50_000
+    q_high: float | None = None
+    q_mid: float | None = None
+    q_low: float | None = None
 
     def __post_init__(self) -> None:
         th = _validate_positive_finite(self.tau_high, "tau_high")
@@ -97,6 +100,15 @@ class TieredConfirmationConfig:
         for flag in ("enable_red", "enable_orange", "enable_ddos_channel", "enable_yellow"):
             if type(getattr(self, flag)) is not bool:
                 raise ValueError(f"{flag} must be a boolean")
+        quantiles = (self.q_low, self.q_mid, self.q_high)
+        if any(q is not None for q in quantiles):
+            if any(q is None for q in quantiles):
+                raise ValueError("q_low, q_mid, and q_high must either all be set or all be None")
+            for name, q in (("q_low", self.q_low), ("q_mid", self.q_mid), ("q_high", self.q_high)):
+                if not isinstance(q, (int, float)) or isinstance(q, bool) or not (0.0 < q < 1.0):
+                    raise ValueError(f"{name} must be in (0, 1), got {q!r}")
+            if not (float(self.q_low) <= float(self.q_mid) <= float(self.q_high)):
+                raise ValueError("Quantiles must satisfy 0 < q_low <= q_mid <= q_high < 1")
 
     @classmethod
     def from_calibration_scores(
@@ -118,7 +130,56 @@ class TieredConfirmationConfig:
         tau_high = max(float(np.quantile(arr, q_high)), epsilon)
         tau_mid = max(float(np.quantile(arr, q_mid)), epsilon)
         tau_low = max(float(np.quantile(arr, q_low)), epsilon)
-        return cls(tau_high=tau_high, tau_mid=tau_mid, tau_low=tau_low, **kwargs)
+        return cls(
+            tau_high=tau_high,
+            tau_mid=tau_mid,
+            tau_low=tau_low,
+            q_high=float(q_high),
+            q_mid=float(q_mid),
+            q_low=float(q_low),
+            **kwargs,
+        )
+
+    @classmethod
+    def from_threshold_metadata(
+        cls,
+        metadata: Mapping[str, Any],
+        **kwargs: Any,
+    ) -> "TieredConfirmationConfig":
+        """Build a TieredConfirmationConfig from a threshold artifact's tiered_thresholds section."""
+        tiered = metadata.get("tiered_thresholds")
+        if not isinstance(tiered, Mapping):
+            raise ValueError("Threshold metadata does not contain a valid tiered_thresholds mapping")
+        quantiles = tiered.get("quantiles")
+        q_kwargs: dict[str, Any] = {}
+        if isinstance(quantiles, Mapping) and all(k in quantiles for k in ("high", "mid", "low")):
+            q_kwargs = {
+                "q_high": float(quantiles["high"]),
+                "q_mid": float(quantiles["mid"]),
+                "q_low": float(quantiles["low"]),
+            }
+        return cls(
+            tau_high=float(tiered["tau_high"]),
+            tau_mid=float(tiered["tau_mid"]),
+            tau_low=float(tiered["tau_low"]),
+            **q_kwargs,
+            **kwargs,
+        )
+
+    def to_tiered_dict(self) -> dict[str, Any]:
+        """Serialize active tier thresholds and optional quantiles."""
+        out: dict[str, Any] = {
+            "tau_high": self.tau_high,
+            "tau_mid": self.tau_mid,
+            "tau_low": self.tau_low,
+        }
+        if self.q_high is not None and self.q_mid is not None and self.q_low is not None:
+            out["quantiles"] = {
+                "high": self.q_high,
+                "mid": self.q_mid,
+                "low": self.q_low,
+            }
+        return out
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +242,33 @@ class CausalTieredAlarmConfirmer:
             "orange_ddos": 0,
             "yellow": 0,
         }
+        self._initial_thresholds: dict[str, float] = {
+            "tau_high": config.tau_high,
+            "tau_mid": config.tau_mid,
+            "tau_low": config.tau_low,
+        }
+        self._threshold_updates: int = 0
+        self._threshold_history: list[dict[str, Any]] = [
+            {
+                "seq": 0,
+                "reason": "initial",
+                "tau_high": config.tau_high,
+                "tau_mid": config.tau_mid,
+                "tau_low": config.tau_low,
+            }
+        ]
+
+    @property
+    def initial_thresholds(self) -> dict[str, float]:
+        return dict(self._initial_thresholds)
+
+    @property
+    def threshold_updates(self) -> int:
+        return self._threshold_updates
+
+    @property
+    def threshold_history(self) -> list[dict[str, Any]]:
+        return [dict(item) for item in self._threshold_history]
 
     def reset(self) -> None:
         """Clear all sliding window state and counters."""
@@ -196,12 +284,17 @@ class CausalTieredAlarmConfirmer:
         tau_high: float | None = None,
         tau_mid: float | None = None,
         tau_low: float | None = None,
-    ) -> None:
+        seq: int | None = None,
+        reason: str = "manual",
+    ) -> bool:
         """Update active tier thresholds while preserving sliding window history."""
+        new_high = self.config.tau_high if tau_high is None else float(tau_high)
+        new_mid = self.config.tau_mid if tau_mid is None else float(tau_mid)
+        new_low = self.config.tau_low if tau_low is None else float(tau_low)
         new_cfg = TieredConfirmationConfig(
-            tau_high=self.config.tau_high if tau_high is None else float(tau_high),
-            tau_mid=self.config.tau_mid if tau_mid is None else float(tau_mid),
-            tau_low=self.config.tau_low if tau_low is None else float(tau_low),
+            tau_high=new_high,
+            tau_mid=new_mid,
+            tau_low=new_low,
             window_seconds=self.config.window_seconds,
             enable_red=self.config.enable_red,
             enable_orange=self.config.enable_orange,
@@ -215,8 +308,28 @@ class CausalTieredAlarmConfirmer:
             low_min_hits=self.config.low_min_hits,
             low_min_ratio=self.config.low_min_ratio,
             prune_interval=self.config.prune_interval,
+            q_high=self.config.q_high,
+            q_mid=self.config.q_mid,
+            q_low=self.config.q_low,
+        )
+        changed = not (
+            isclose(new_cfg.tau_high, self.config.tau_high, rel_tol=1e-9, abs_tol=0.0)
+            and isclose(new_cfg.tau_mid, self.config.tau_mid, rel_tol=1e-9, abs_tol=0.0)
+            and isclose(new_cfg.tau_low, self.config.tau_low, rel_tol=1e-9, abs_tol=0.0)
         )
         self.config = new_cfg
+        if changed:
+            self._threshold_updates += 1
+            self._threshold_history.append(
+                {
+                    "seq": seq,
+                    "reason": str(reason),
+                    "tau_high": new_cfg.tau_high,
+                    "tau_mid": new_cfg.tau_mid,
+                    "tau_low": new_cfg.tau_low,
+                }
+            )
+        return changed
 
     def _prune_stale(self, cutoff_us: int) -> None:
         stale_src = [k for k, st in self._sources.items() if st.last_ts < cutoff_us]
@@ -404,6 +517,8 @@ class CausalTieredAlarmConfirmer:
             "tier_counts": dict(self._tier_counts),
             "active_sources": len(self._sources),
             "active_dst_services": len(self._dst_services),
+            "threshold_updates": self._threshold_updates,
+            "initial_thresholds": dict(self._initial_thresholds),
             "thresholds": {
                 "tau_high": self.config.tau_high,
                 "tau_mid": self.config.tau_mid,

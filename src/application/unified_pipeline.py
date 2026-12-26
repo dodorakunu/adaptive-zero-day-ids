@@ -20,6 +20,11 @@ from src.contracts import ExperimentRun, FeatureVector, TrafficRecord
 from src.explainability.integrated_gradients import IntegratedGradientsExplainer
 from src.registry.bundle_store import BundleStore
 from src.repository.sqlite_repository import SQLiteRepository
+from src.threshold.adaptive_threshold import TieredAdaptationPolicy
+from src.threshold.alarm_confirmation import (
+    CausalTieredAlarmConfirmer,
+    TieredConfirmationConfig,
+)
 
 
 def _config_sha256(config: Mapping[str, Any]) -> str:
@@ -42,6 +47,13 @@ class UnifiedIDSPipeline:
         threshold_mode: ThresholdUpdateMode = "recalibrated",
         adaptation_cooldown_records: int = 25_000,
         min_post_drift_samples: int | None = None,
+        confidence_quantile: float | None = None,
+        replay_mix_ratio: float = 1.5,
+        alarm_confirmer: CausalTieredAlarmConfirmer | None = None,
+        freeze_adaptation_on_confirmed_burst: bool | None = None,
+        min_burst_alarms_to_freeze: int = 1,
+        adaptive_tiered_thresholds: bool | None = None,
+        tiered_policy: TieredAdaptationPolicy | None = None,
         explain_anomalies: bool = True,
         data_manifest: Mapping[str, Any] | None = None,
     ) -> None:
@@ -60,6 +72,22 @@ class UnifiedIDSPipeline:
             else bundle_store.load_active_bundle(device=device)
         )
 
+        # Auto-activate 3-tier causal confirmer & burst freeze when bundle carries tiered_thresholds
+        resolved_confirmer = alarm_confirmer
+        if resolved_confirmer is None and loaded.decider.tiered_thresholds is not None:
+            tier_cfg = TieredConfirmationConfig.from_threshold_metadata(loaded.decider.to_dict())
+            resolved_confirmer = CausalTieredAlarmConfirmer(tier_cfg)
+
+        if confidence_quantile is None:
+            resolved_conf_q = float(loaded.decider.to_dict().get("confidence_quantile", 0.95))
+        else:
+            resolved_conf_q = float(confidence_quantile)
+
+        if freeze_adaptation_on_confirmed_burst is None:
+            resolved_freeze = resolved_confirmer is not None
+        else:
+            resolved_freeze = bool(freeze_adaptation_on_confirmed_burst)
+
         self.pipeline = AdaptiveModelPipeline(
             loaded_bundle=loaded,
             bundle_store=bundle_store,
@@ -69,6 +97,13 @@ class UnifiedIDSPipeline:
             threshold_mode=threshold_mode,
             adaptation_cooldown_records=adaptation_cooldown_records,
             min_post_drift_samples=min_post_drift_samples,
+            confidence_quantile=resolved_conf_q,
+            replay_mix_ratio=replay_mix_ratio,
+            alarm_confirmer=resolved_confirmer,
+            freeze_adaptation_on_confirmed_burst=resolved_freeze,
+            min_burst_alarms_to_freeze=min_burst_alarms_to_freeze,
+            adaptive_tiered_thresholds=adaptive_tiered_thresholds,
+            tiered_policy=tiered_policy,
         )
         self.explainer = IntegratedGradientsExplainer.from_loaded_bundle(
             self.pipeline.active_loaded, self.config
@@ -175,6 +210,11 @@ class UnifiedIDSPipeline:
         batch_size: int = 128,
         record_ids: Sequence[str] | None = None,
         max_explanations: int = 200,
+        timestamps_us: Sequence[int] | NDArray[np.integer] | None = None,
+        source_ips: Sequence[str] | NDArray[np.str_] | None = None,
+        dst_ips: Sequence[str] | NDArray[np.str_] | None = None,
+        dst_ports: Sequence[int] | NDArray[np.integer] | None = None,
+        protocols: Sequence[int] | NDArray[np.integer] | None = None,
     ) -> dict[str, Any]:
         """Run causal micro-batched streaming and persist full telemetry + XAI to SQLite WAL."""
         stream_out = self.pipeline.process_matrix(
@@ -183,6 +223,11 @@ class UnifiedIDSPipeline:
             batch_size=batch_size,
             record_ids=record_ids,
             keep_detections=True,
+            timestamps_us=timestamps_us,
+            source_ips=source_ips,
+            dst_ips=dst_ips,
+            dst_ports=dst_ports,
+            protocols=protocols,
         )
 
         self.repository.save_detections(stream_out["detections"])

@@ -24,6 +24,10 @@ from src.detection.autoencoder import SymmetricAutoencoder
 from src.detection.scorer import AnomalyScorer
 from src.detection.trainer import set_deterministic_seed
 from src.registry.bundle_store import BundleStore, LoadedBundle
+from src.threshold.adaptive_threshold import (
+    AdaptiveTieredThresholdManager,
+    TieredAdaptationPolicy,
+)
 from src.threshold.calibrator import (
     calibrate_initial_threshold,
     create_fixed_carryover_threshold,
@@ -56,6 +60,7 @@ class ModelAdapter:
         max_grad_norm: float = 1.0,
         max_threshold_step_ratio: float = 0.10,
         confidence_quantile: float = 0.95,
+        tiered_policy: TieredAdaptationPolicy | None = None,
     ) -> None:
         validate_config(dict(config))
         if threshold_mode not in ("recalibrated", "fixed_carryover"):
@@ -103,6 +108,12 @@ class ModelAdapter:
         self.max_grad_norm = float(max_grad_norm)
         self.max_threshold_step_ratio = float(max_threshold_step_ratio)
         self.confidence_quantile = float(confidence_quantile)
+        self.tiered_policy = (
+            tiered_policy
+            if tiered_policy is not None
+            else TieredAdaptationPolicy.from_config(self.config)
+        )
+        self.tiered_manager = AdaptiveTieredThresholdManager(self.tiered_policy)
 
     def _fine_tune_copy(
         self,
@@ -210,6 +221,8 @@ class ModelAdapter:
         replay_buffer: ReplayBuffer,
         valid_from_seq: int,
         drift_event: DriftEvent | None = None,
+        current_tiered_thresholds: Mapping[str, Any] | None = None,
+        post_drift_raw_scores: NDArray[np.floating] | None = None,
     ) -> AdaptationResult:
         """Run one safe copy-on-write model adaptation cycle and emit an UpdateEvent."""
         if type(valid_from_seq) is not int or valid_from_seq < 0:
@@ -344,6 +357,12 @@ class ModelAdapter:
         )
 
         # 6. Build candidate threshold metadata bound to candidate_model_id
+        active_tiered = (
+            current_tiered_thresholds
+            if current_tiered_thresholds is not None
+            else active_loaded.decider.tiered_thresholds
+        )
+        tiered_recalibration_summary: dict[str, Any] | None = None
         if self.threshold_mode == "fixed_carryover":
             candidate_threshold_meta = create_fixed_carryover_threshold(
                 active_loaded.decider.to_dict(),
@@ -401,6 +420,25 @@ class ModelAdapter:
                 "smoothing_alpha": alpha,
                 "max_step_ratio": self.max_threshold_step_ratio,
             }
+            if active_tiered is not None:
+                if self.tiered_policy.enabled:
+                    updated_tiered_state, tiered_recalibration_summary = (
+                        self.tiered_manager.recalibrate_for_adapted_model(
+                            previous_metadata=prev_meta,
+                            current_tiered=active_tiered,
+                            candidate_post_drift_scores=candidate_pd_scores,
+                            candidate_anchor_scores=candidate_anchor_scores,
+                            active_anchor_scores=active_anchor_scores,
+                            active_post_drift_scores=active_pd_scores,
+                            post_drift_raw_scores=post_drift_raw_scores,
+                        )
+                    )
+                    core["tiered_thresholds"] = updated_tiered_state
+                    core["tiered_recalibration_summary"] = tiered_recalibration_summary
+                else:
+                    core["tiered_thresholds"] = json.loads(
+                        json.dumps(dict(active_tiered), allow_nan=False)
+                    )
             thr_digest = sha256(
                 json.dumps(core, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
             ).hexdigest()[:12]
@@ -431,6 +469,8 @@ class ModelAdapter:
             "training_summary": train_summary,
             "candidate_check": candidate_decision.summary,
         }
+        if tiered_recalibration_summary is not None:
+            combined_summary["tiered_recalibration"] = tiered_recalibration_summary
 
         if not candidate_decision.accepted:
             event = UpdateEvent(
