@@ -1,0 +1,20 @@
+{
+  "experiment_id": "evt_adaptive_thresholds_e1_e3",
+  "base_bundle_id": "bundle-e6-connection-history-log1p",
+  "base_model_id": "model-9481ca0d87aa",
+  "base_store": "experiments/reports/m05_tiered_confirmation/base_bundle_k8_store",
+  "matrices": "artifacts/experiments/m05_e6_conn_hist_log1p_matrices.npz",
+  "metadata": "artifacts/experiments/m05_eval_metadata.npz",
+  "output_dir": "artifacts/experiments/fpr_reduction/05_evt_thresholds",
+  "sealed_splits": ["adaptation_stream", "final_test"],
+  "allowed_splits": ["normal_training", "normal_validation", "normal_calibration", "previous_distribution_test", "reference_validation"],
+  "pot_quantiles": [0.9, 0.95, 0.975, 0.99],
+  "risk_profiles": {
+    "A": {"low": 0.01, "mid": 0.005, "high": 0.002},
+    "B": {"low": 0.005, "mid": 0.002, "high": 0.001}
+  },
+  "min_tail_count": 50,
+  "adaptive": {"pot_quantile": 0.95, "risk_profile": "A", "buffer_size": 5000, "min_update_rows": 500, "update_every": 500},
+  "c0_profile": {"confidence_quantile": 0.8, "min_confidence_ratio": 0.7, "max_anomaly_ratio": 0.02, "adapt_lr": 0.00005, "adapt_max_epochs": 3, "replay_mix_ratio": 1.5, "q_high": 0.9995, "q_mid": 0.98, "q_low": 0.89},
+  "literature": ["Siffer et al., Anomaly Detection in Streams with Extreme Value Theory, KDD 2017, DOI: 10.1145/3097983.3098144"]
+}
