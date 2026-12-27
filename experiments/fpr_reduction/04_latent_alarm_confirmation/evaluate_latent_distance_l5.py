@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from importlib import import_module
 import json
 import shutil
 import time
@@ -14,7 +15,6 @@ from sklearn.cluster import KMeans
 from sklearn.covariance import LedoitWolf
 from sklearn.mixture import GaussianMixture
 
-from experiments.runners.evaluate_latent_distance import extract, binary_metrics
 from experiments.runners.evaluate_tiered_m05 import ensure_eval_metadata, ensure_unsealed_matrices
 from experiments.runners.evaluate_model_adaptation import _clone_store_dir
 from src.adaptation.validator import ValidationPolicy
@@ -25,8 +25,12 @@ from src.threshold.adaptive_threshold import TieredAdaptationPolicy
 from src.threshold.alarm_confirmation import CausalTieredAlarmConfirmer, TieredConfirmationConfig
 from src.threshold.calibrator import calibrate_initial_threshold
 
-ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "experiments/configs/latent_distance_l5.json"
+_latent_base = import_module("experiments.fpr_reduction.03_latent_distance.evaluate_latent_distance")
+extract = _latent_base.extract
+binary_metrics = _latent_base.binary_metrics
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG = ROOT / "experiments/fpr_reduction/04_latent_alarm_confirmation/latent_distance_l5.json"
 
 
 def fit_latent_detector(method: str, model, train: np.ndarray, cal: np.ndarray, model_id: str, spec: dict):

@@ -20,8 +20,8 @@ from sklearn.covariance import LedoitWolf
 
 from src.registry.bundle_store import BundleStore
 
-ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "experiments/configs/latent_distance_experiment.json"
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG = ROOT / "experiments/fpr_reduction/03_latent_distance/latent_distance_experiment.json"
 MATRICES = ROOT / "artifacts/experiments/m05_e6_conn_hist_log1p_matrices.npz"
 BASELINE = ROOT / "artifacts/experiments/latent_distance_experiment/c0_replay_utf8/tiered_m05_metrics.json"
 

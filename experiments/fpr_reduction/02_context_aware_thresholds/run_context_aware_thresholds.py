@@ -26,8 +26,8 @@ from src.threshold.adaptive_threshold import TieredAdaptationPolicy
 from src.threshold.alarm_confirmation import CausalTieredAlarmConfirmer, TieredConfirmationConfig
 from src.threshold.calibrator import calibrate_initial_threshold
 
-ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CONFIG = ROOT / "experiments/configs/context_aware_threshold_c1_c3.json"
+ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CONFIG = ROOT / "experiments/fpr_reduction/02_context_aware_thresholds/context_aware_threshold_c1_c3.json"
 BASE_STORE = ROOT / "experiments/reports/m05_tiered_confirmation/base_bundle_k8_store"
 BASE_ID = "bundle-e6-connection-history-log1p"
 TIERS = ("red", "orange", "orange_ddos", "yellow", "normal")

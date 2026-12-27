@@ -101,6 +101,6 @@ C1 calibration had TCP=40,409, UDP=43,796, UNKNOWN=11; UNKNOWN fell back to glob
 
 ## Artifacts
 
-- Runner: `experiments/runners/run_context_aware_thresholds.py`
-- Config: `experiments/configs/context_aware_threshold_c1_c3.json`
+- Runner: `experiments/fpr_reduction/02_context_aware_thresholds/run_context_aware_thresholds.py`
+- Config: `experiments/fpr_reduction/02_context_aware_thresholds/context_aware_threshold_c1_c3.json`
 - Metrics and row-level/group CSVs: `artifacts/experiments/context_aware_threshold_c1_c3/`

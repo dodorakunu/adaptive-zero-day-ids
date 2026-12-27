@@ -1,7 +1,10 @@
 import numpy as np
 import pytest
+from importlib import import_module
 
-from experiments.runners.evaluate_latent_distance import empirical_percentile, target_threshold
+_runner = import_module("experiments.fpr_reduction.03_latent_distance.evaluate_latent_distance")
+empirical_percentile = _runner.empirical_percentile
+target_threshold = _runner.target_threshold
 
 
 def test_empirical_percentile_is_finite_monotone_and_calibration_anchored():

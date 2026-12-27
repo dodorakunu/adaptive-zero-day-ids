@@ -67,8 +67,8 @@ C0 canlı alarm/adaptasyon replay'i yeniden üretildi, ancak latent skor ikinci 
 Yalnızca `normal_training`, `normal_validation`, `normal_calibration`, `previous_distribution_test` ve `reference_validation` matrisleri okundu. `adaptation_stream` ve `final_test` açılmadı. Etiketler fit, normal validation seçim, kalibrasyon ve eşik belirleme adımlarına dahil edilmedi. Başlangıçta kirli bulunan çalışma ağacındaki dosyalar olduğu gibi korundu; yeni çalışma dosyaları ve deney çıktıları ayrı yollara yazıldı.
 
 ```powershell
-.venv\Scripts\python.exe -m experiments.runners.evaluate_latent_distance
-.venv\Scripts\python.exe -m pytest -p no:cacheprovider tests/unit/test_latent_distance_experiment.py -q
+.venv\Scripts\python.exe -m experiments.fpr_reduction.03_latent_distance.evaluate_latent_distance
+.venv\Scripts\python.exe -m pytest experiments/fpr_reduction/03_latent_distance/tests -q
 ```
 
 ## Literatür

@@ -2,7 +2,7 @@
 
 **Run date:** 2026-12-27  
 **Base:** C0 balanced adaptive E6, `model-9481ca0d87aa`  
-**Runner/config:** `experiments/runners/evaluate_latent_distance_l5.py`, `experiments/configs/latent_distance_l5.json`  
+**Runner/config:** `experiments/fpr_reduction/04_latent_alarm_confirmation/evaluate_latent_distance_l5.py`, `experiments/fpr_reduction/04_latent_alarm_confirmation/latent_distance_l5.json`  
 **Data:** unsealed Monday `previous_distribution_test` and Tuesday `reference_validation`; `adaptation_stream` and `final_test` stayed sealed.
 
 ## Design
@@ -65,8 +65,8 @@ The largest limitation is the severe TP loss from requiring a high (99.9th norma
 Only cached allowed matrices for `normal_training`, `normal_calibration`, `previous_distribution_test`, and `reference_validation` were read. `adaptation_stream` and `final_test` were not opened. Labels were used only after streaming for metrics and layer accounting. No existing source, config, report, output, model, or C0 logic was edited; the L0–L4 outputs were left untouched. New artifacts are under `artifacts/experiments/latent_distance_l5/`.
 
 ```powershell
-.venv\Scripts\python.exe -m experiments.runners.evaluate_latent_distance_l5
-.venv\Scripts\python.exe -m pytest -p no:cacheprovider tests/unit/test_latent_distance_l5.py -q
+.venv\Scripts\python.exe -m experiments.fpr_reduction.04_latent_alarm_confirmation.evaluate_latent_distance_l5
+.venv\Scripts\python.exe -m pytest experiments/fpr_reduction/04_latent_alarm_confirmation/tests -q
 ```
 
 ## References

@@ -1,7 +1,11 @@
 import numpy as np
+from importlib import import_module
 
-from experiments.runners.evaluate_latent_distance_l5 import preserved_red_min_fpr, second_stage_decisions
-from experiments.runners.evaluate_latent_distance import binary_metrics
+_runner = import_module("experiments.fpr_reduction.04_latent_alarm_confirmation.evaluate_latent_distance_l5")
+_base = import_module("experiments.fpr_reduction.03_latent_distance.evaluate_latent_distance")
+preserved_red_min_fpr = _runner.preserved_red_min_fpr
+second_stage_decisions = _runner.second_stage_decisions
+binary_metrics = _base.binary_metrics
 
 
 def test_second_stage_only_suppresses_selected_tiers_and_keeps_unselected_red():

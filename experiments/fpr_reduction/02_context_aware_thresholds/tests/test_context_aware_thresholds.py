@@ -1,12 +1,12 @@
 import numpy as np
+from importlib import import_module
 
-from experiments.runners.run_context_aware_thresholds import (
-    calibration_thresholds,
-    context_key,
-    protocol_context,
-    service_context,
-    strictly_ordered,
-)
+_runner = import_module("experiments.fpr_reduction.02_context_aware_thresholds.run_context_aware_thresholds")
+calibration_thresholds = _runner.calibration_thresholds
+context_key = _runner.context_key
+protocol_context = _runner.protocol_context
+service_context = _runner.service_context
+strictly_ordered = _runner.strictly_ordered
 
 
 def test_protocol_zero_is_unknown_and_keeps_a_context_key():
