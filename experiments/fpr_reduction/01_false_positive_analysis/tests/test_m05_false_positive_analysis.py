@@ -1,6 +1,8 @@
 import pandas as pd
+from importlib import import_module
 
-from experiments.runners.analyze_m05_false_positives import _group_table
+_runner = import_module("experiments.fpr_reduction.01_false_positive_analysis.analyze_m05_false_positives")
+_group_table = _runner._group_table
 
 
 def test_group_table_uses_benign_denominator_for_fpr():

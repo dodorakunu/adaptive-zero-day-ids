@@ -87,7 +87,7 @@ The largest mean squared per-feature residual gaps (FP minus TN) are: `protocol=
 
 ## Files
 
-- Runner: `experiments/runners/analyze_m05_false_positives.py`
-- Config: `experiments/configs/m05_false_positive_analysis.json`
+- Runner: `experiments/fpr_reduction/01_false_positive_analysis/analyze_m05_false_positives.py`
+- Config: `experiments/fpr_reduction/01_false_positive_analysis/m05_false_positive_analysis.json`
 - Record-level compressed CSVs, events, summary JSON, group CSVs and PNGs: `artifacts/experiments/m05_false_positive_analysis/`
 - Feature-level reconstruction residuals are not Integrated Gradients.
