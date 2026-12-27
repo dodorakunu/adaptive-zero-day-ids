@@ -1,0 +1,1561 @@
+{
+  "baseline_tam_adaptif": {
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9958764446630223,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0041235553369776985,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105298,
+        "fp": 436,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 73,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 73
+        },
+        "orange": {
+          "total": 287,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 287
+        },
+        "orange_ddos": {
+          "total": 12,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 12
+        },
+        "yellow": {
+          "total": 64,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 64
+        },
+        "normal": {
+          "total": 105298,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105298
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9915517658984687,
+      "precision": 0.7901440922190202,
+      "recall": 0.9908926635345139,
+      "f1_score": 0.8792047458714125,
+      "false_positive_rate": 0.00842712882790928,
+      "false_negative_rate": 0.009107336465486086,
+      "roc_auc": 0.9617917500459905,
+      "pr_auc": 0.4560099856557595,
+      "average_precision": 0.4560759212859765,
+      "confusion_matrix": {
+        "tn": 428416,
+        "fp": 3641,
+        "fn": 126,
+        "tp": 13709
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7929,
+          "missed": 9,
+          "detection_rate": 0.9988662131519275
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5780,
+          "missed": 117,
+          "detection_rate": 0.9801594030863151
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 1959,
+          "tp": 889,
+          "ftp_tp": 750,
+          "ssh_tp": 139,
+          "fp": 1070
+        },
+        "orange": {
+          "total": 10963,
+          "tp": 9340,
+          "ftp_tp": 3708,
+          "ssh_tp": 5632,
+          "fp": 1623
+        },
+        "orange_ddos": {
+          "total": 80,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 80
+        },
+        "yellow": {
+          "total": 4348,
+          "tp": 3480,
+          "ftp_tp": 3471,
+          "ssh_tp": 9,
+          "fp": 868
+        },
+        "normal": {
+          "total": 428542,
+          "tp": 126,
+          "ftp_tp": 9,
+          "ssh_tp": 117,
+          "fp": 428416
+        }
+      }
+    }
+  },
+  "baseline_static_mse": {
+    "thresholds": {
+      "tau_low": 0.002680142223834991,
+      "tau_mid": 0.008533080690540373,
+      "tau_high": 0.03441951069980973
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9975409991109766,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0024590008890233985,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105474,
+        "fp": 260,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 68,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 68
+        },
+        "orange": {
+          "total": 111,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 111
+        },
+        "orange_ddos": {
+          "total": 11,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 11
+        },
+        "yellow": {
+          "total": 70,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 70
+        },
+        "normal": {
+          "total": 105474,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105474
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9918590151875342,
+      "precision": 0.7967777583900425,
+      "recall": 0.9901698590531262,
+      "f1_score": 0.88300889519144,
+      "false_positive_rate": 0.00808689594197062,
+      "false_negative_rate": 0.00983014094687387,
+      "roc_auc": 0.9649922485807819,
+      "pr_auc": 0.4989904716498269,
+      "average_precision": 0.49905643579204617,
+      "confusion_matrix": {
+        "tn": 428563,
+        "fp": 3494,
+        "fn": 136,
+        "tp": 13699
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7929,
+          "missed": 9,
+          "detection_rate": 0.9988662131519275
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5770,
+          "missed": 127,
+          "detection_rate": 0.9784636255723249
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 1787,
+          "tp": 923,
+          "ftp_tp": 777,
+          "ssh_tp": 146,
+          "fp": 864
+        },
+        "orange": {
+          "total": 11229,
+          "tp": 9316,
+          "ftp_tp": 3701,
+          "ssh_tp": 5615,
+          "fp": 1913
+        },
+        "orange_ddos": {
+          "total": 62,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 62
+        },
+        "yellow": {
+          "total": 4115,
+          "tp": 3460,
+          "ftp_tp": 3451,
+          "ssh_tp": 9,
+          "fp": 655
+        },
+        "normal": {
+          "total": 428699,
+          "tp": 136,
+          "ftp_tp": 9,
+          "ssh_tp": 127,
+          "fp": 428563
+        }
+      }
+    }
+  },
+  "t1a_per_proto_naive": {
+    "thresholds_by_protocol": {
+      "TCP": {
+        "tau_low": 0.0042611766606569295,
+        "tau_mid": 0.010157779976725505,
+        "tau_high": 0.04216850137710241
+      },
+      "UDP": {
+        "tau_low": 0.0006868451368063687,
+        "tau_mid": 0.004313759389333427,
+        "tau_high": 0.01759995250962685
+      },
+      "OTHER": {
+        "tau_low": 0.22148852795362475,
+        "tau_mid": 0.2516915090382099,
+        "tau_high": 0.3020298108458519
+      }
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9888682921293056,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.011131707870694384,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 104557,
+        "fp": 1177,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 71,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 71
+        },
+        "orange": {
+          "total": 368,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 368
+        },
+        "orange_ddos": {
+          "total": 12,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 12
+        },
+        "yellow": {
+          "total": 726,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 726
+        },
+        "normal": {
+          "total": 104557,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 104557
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9830362509307187,
+      "precision": 0.7192810686061962,
+      "recall": 0.7434044091073365,
+      "f1_score": 0.7311438117580152,
+      "false_positive_rate": 0.009290440844610781,
+      "false_negative_rate": 0.25659559089266354,
+      "roc_auc": 0.9649922485807819,
+      "pr_auc": 0.4989904716498269,
+      "average_precision": 0.49905643579204617,
+      "confusion_matrix": {
+        "tn": 428043,
+        "fp": 4014,
+        "fn": 3550,
+        "tp": 10285
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 4769,
+          "missed": 3169,
+          "detection_rate": 0.6007810531620056
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5516,
+          "missed": 381,
+          "detection_rate": 0.9353908767169747
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 1308,
+          "tp": 671,
+          "ftp_tp": 645,
+          "ssh_tp": 26,
+          "fp": 637
+        },
+        "orange": {
+          "total": 11203,
+          "tp": 9015,
+          "ftp_tp": 3769,
+          "ssh_tp": 5246,
+          "fp": 2188
+        },
+        "orange_ddos": {
+          "total": 62,
+          "tp": 13,
+          "ftp_tp": 0,
+          "ssh_tp": 13,
+          "fp": 49
+        },
+        "yellow": {
+          "total": 1726,
+          "tp": 586,
+          "ftp_tp": 355,
+          "ssh_tp": 231,
+          "fp": 1140
+        },
+        "normal": {
+          "total": 431593,
+          "tp": 3550,
+          "ftp_tp": 3169,
+          "ssh_tp": 381,
+          "fp": 428043
+        }
+      }
+    }
+  },
+  "t1b_per_proto_floored": {
+    "thresholds_by_protocol": {
+      "TCP": {
+        "tau_low": 0.0028336011804640303,
+        "tau_mid": 0.010157779976725505,
+        "tau_high": 0.04216850137710241
+      },
+      "UDP": {
+        "tau_low": 0.002680142223834991,
+        "tau_mid": 0.008533080690540373,
+        "tau_high": 0.03441951069980973
+      },
+      "OTHER": {
+        "tau_low": 0.22148852795362475,
+        "tau_mid": 0.2516915090382099,
+        "tau_high": 0.3020298108458519
+      }
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9979855108101462,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.002014489189853784,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105521,
+        "fp": 213,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 42,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 42
+        },
+        "orange": {
+          "total": 93,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 93
+        },
+        "orange_ddos": {
+          "total": 8,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 8
+        },
+        "yellow": {
+          "total": 70,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 70
+        },
+        "normal": {
+          "total": 105521,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105521
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9942856117624895,
+      "precision": 0.8616932641158751,
+      "recall": 0.9718106252258764,
+      "f1_score": 0.9134452068754669,
+      "false_positive_rate": 0.004994711345956668,
+      "false_negative_rate": 0.028189374774123598,
+      "roc_auc": 0.9649922485807819,
+      "pr_auc": 0.4989904716498269,
+      "average_precision": 0.49905643579204617,
+      "confusion_matrix": {
+        "tn": 429899,
+        "fp": 2158,
+        "fn": 390,
+        "tp": 13445
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7927,
+          "missed": 11,
+          "detection_rate": 0.9986142605190225
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5518,
+          "missed": 379,
+          "detection_rate": 0.9357300322197728
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 999,
+          "tp": 671,
+          "ftp_tp": 645,
+          "ssh_tp": 26,
+          "fp": 328
+        },
+        "orange": {
+          "total": 10131,
+          "tp": 9015,
+          "ftp_tp": 3769,
+          "ssh_tp": 5246,
+          "fp": 1116
+        },
+        "orange_ddos": {
+          "total": 53,
+          "tp": 13,
+          "ftp_tp": 0,
+          "ssh_tp": 13,
+          "fp": 40
+        },
+        "yellow": {
+          "total": 4420,
+          "tp": 3746,
+          "ftp_tp": 3513,
+          "ssh_tp": 233,
+          "fp": 674
+        },
+        "normal": {
+          "total": 430289,
+          "tp": 390,
+          "ftp_tp": 11,
+          "ssh_tp": 379,
+          "fp": 429899
+        }
+      }
+    }
+  },
+  "t2a_spot_1e4": {
+    "thresholds": {
+      "tau_low": 0.002680142223834991,
+      "tau_mid": 0.008533080690540373,
+      "tau_high": 0.10736754792060851
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.997805814591333,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0021941854086670325,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105502,
+        "fp": 232,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 39,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 39
+        },
+        "orange": {
+          "total": 112,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 112
+        },
+        "orange_ddos": {
+          "total": 11,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 11
+        },
+        "yellow": {
+          "total": 70,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 70
+        },
+        "normal": {
+          "total": 105502,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105502
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9928794416585182,
+      "precision": 0.8185132066451536,
+      "recall": 0.9900252981568486,
+      "f1_score": 0.8961366089829567,
+      "false_positive_rate": 0.00702916513330417,
+      "false_negative_rate": 0.009974701843151428,
+      "roc_auc": 0.9649922485807819,
+      "pr_auc": 0.4989904716498269,
+      "average_precision": 0.49905643579204617,
+      "confusion_matrix": {
+        "tn": 429020,
+        "fp": 3037,
+        "fn": 138,
+        "tp": 13697
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7927,
+          "missed": 11,
+          "detection_rate": 0.9986142605190225
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5770,
+          "missed": 127,
+          "detection_rate": 0.9784636255723249
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 354,
+          "tp": 3,
+          "ftp_tp": 3,
+          "ssh_tp": 0,
+          "fp": 351
+        },
+        "orange": {
+          "total": 12195,
+          "tp": 10234,
+          "ftp_tp": 4473,
+          "ssh_tp": 5761,
+          "fp": 1961
+        },
+        "orange_ddos": {
+          "total": 68,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 68
+        },
+        "yellow": {
+          "total": 4117,
+          "tp": 3460,
+          "ftp_tp": 3451,
+          "ssh_tp": 9,
+          "fp": 657
+        },
+        "normal": {
+          "total": 429158,
+          "tp": 138,
+          "ftp_tp": 11,
+          "ssh_tp": 127,
+          "fp": 429020
+        }
+      }
+    },
+    "evt_params": {
+      "q": 0.0001,
+      "t0": 0.009619244374334812,
+      "gamma": 0.4468058696713709,
+      "sigma": 0.00451617908526605,
+      "n_excesses": 1685,
+      "z_q": 0.10736754792060851
+    }
+  },
+  "t2b_dspot_1e4": {
+    "thresholds": {
+      "tau_low": 0.002680142223834991,
+      "tau_mid": 0.008533080690540373,
+      "tau_high": 0.03441951069980973
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9978341876785141,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0021658123214859932,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105505,
+        "fp": 229,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 36,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 36
+        },
+        "orange": {
+          "total": 112,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 112
+        },
+        "orange_ddos": {
+          "total": 11,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 11
+        },
+        "yellow": {
+          "total": 70,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 70
+        },
+        "normal": {
+          "total": 105505,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105505
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9928928978317619,
+      "precision": 0.8188067910090866,
+      "recall": 0.9900252981568486,
+      "f1_score": 0.8963125347642574,
+      "false_positive_rate": 0.0070152780767352456,
+      "false_negative_rate": 0.009974701843151428,
+      "roc_auc": 0.9649922485807819,
+      "pr_auc": 0.4989904716498269,
+      "average_precision": 0.49905643579204617,
+      "confusion_matrix": {
+        "tn": 429026,
+        "fp": 3031,
+        "fn": 138,
+        "tp": 13697
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7927,
+          "missed": 11,
+          "detection_rate": 0.9986142605190225
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5770,
+          "missed": 127,
+          "detection_rate": 0.9784636255723249
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 346,
+          "tp": 3,
+          "ftp_tp": 3,
+          "ssh_tp": 0,
+          "fp": 343
+        },
+        "orange": {
+          "total": 12197,
+          "tp": 10234,
+          "ftp_tp": 4473,
+          "ssh_tp": 5761,
+          "fp": 1963
+        },
+        "orange_ddos": {
+          "total": 68,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 68
+        },
+        "yellow": {
+          "total": 4117,
+          "tp": 3460,
+          "ftp_tp": 3451,
+          "ssh_tp": 9,
+          "fp": 657
+        },
+        "normal": {
+          "total": 429164,
+          "tp": 138,
+          "ftp_tp": 11,
+          "ssh_tp": 127,
+          "fp": 429026
+        }
+      }
+    }
+  },
+  "t3a_mahal_mse_25": {
+    "thresholds": {
+      "tau_low": 0.5573006175635054,
+      "tau_mid": 1.3656871380086488,
+      "tau_high": 4.832289770987859
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9975126260237955,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0024873739762044374,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105471,
+        "fp": 263,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 69,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 69
+        },
+        "orange": {
+          "total": 118,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 118
+        },
+        "orange_ddos": {
+          "total": 13,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 13
+        },
+        "yellow": {
+          "total": 63,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 63
+        },
+        "normal": {
+          "total": 105471,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105471
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.991502426596575,
+      "precision": 0.7891101646137907,
+      "recall": 0.9909649439826527,
+      "f1_score": 0.878592713640296,
+      "false_positive_rate": 0.008480362544756826,
+      "false_negative_rate": 0.009035056017347307,
+      "roc_auc": 0.9668091354705948,
+      "pr_auc": 0.5039979430878613,
+      "average_precision": 0.5040634836397492,
+      "confusion_matrix": {
+        "tn": 428393,
+        "fp": 3664,
+        "fn": 125,
+        "tp": 13710
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7927,
+          "missed": 11,
+          "detection_rate": 0.9986142605190225
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5783,
+          "missed": 114,
+          "detection_rate": 0.9806681363405121
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 1866,
+          "tp": 962,
+          "ftp_tp": 793,
+          "ssh_tp": 169,
+          "fp": 904
+        },
+        "orange": {
+          "total": 11197,
+          "tp": 9286,
+          "ftp_tp": 3680,
+          "ssh_tp": 5606,
+          "fp": 1911
+        },
+        "orange_ddos": {
+          "total": 79,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 79
+        },
+        "yellow": {
+          "total": 4232,
+          "tp": 3462,
+          "ftp_tp": 3454,
+          "ssh_tp": 8,
+          "fp": 770
+        },
+        "normal": {
+          "total": 428518,
+          "tp": 125,
+          "ftp_tp": 11,
+          "ssh_tp": 114,
+          "fp": 428393
+        }
+      }
+    }
+  },
+  "t3b_dagmm_gmm8": {
+    "thresholds": {
+      "tau_low": 29.10818621134911,
+      "tau_mid": 34.20529484472322,
+      "tau_high": 56.71922678049071
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9870240414625381,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.012975958537461934,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 104362,
+        "fp": 1372,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 128,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 128
+        },
+        "orange": {
+          "total": 73,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 73
+        },
+        "orange_ddos": {
+          "total": 0,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 0
+        },
+        "yellow": {
+          "total": 1171,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 1171
+        },
+        "normal": {
+          "total": 104362,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 104362
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9886003785670072,
+      "precision": 0.7341359015516319,
+      "recall": 0.9917600289121793,
+      "f1_score": 0.8437202152190623,
+      "false_positive_rate": 0.011500797348498,
+      "false_negative_rate": 0.008239971087820744,
+      "roc_auc": 0.9679580343623078,
+      "pr_auc": 0.42405083656573,
+      "average_precision": 0.42411007823702546,
+      "confusion_matrix": {
+        "tn": 427088,
+        "fp": 4969,
+        "fn": 114,
+        "tp": 13721
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7931,
+          "missed": 7,
+          "detection_rate": 0.9991181657848325
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5790,
+          "missed": 107,
+          "detection_rate": 0.9818551806003052
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 1755,
+          "tp": 707,
+          "ftp_tp": 658,
+          "ssh_tp": 49,
+          "fp": 1048
+        },
+        "orange": {
+          "total": 11638,
+          "tp": 10648,
+          "ftp_tp": 4917,
+          "ssh_tp": 5731,
+          "fp": 990
+        },
+        "orange_ddos": {
+          "total": 304,
+          "tp": 3,
+          "ftp_tp": 3,
+          "ssh_tp": 0,
+          "fp": 301
+        },
+        "yellow": {
+          "total": 4993,
+          "tp": 2363,
+          "ftp_tp": 2353,
+          "ssh_tp": 10,
+          "fp": 2630
+        },
+        "normal": {
+          "total": 427202,
+          "tp": 114,
+          "ftp_tp": 7,
+          "ssh_tp": 107,
+          "fp": 427088
+        }
+      }
+    }
+  },
+  "t4a_combo_proto_spot": {
+    "thresholds_by_protocol": {
+      "TCP": {
+        "tau_low": 0.0028336011804640303,
+        "tau_mid": 0.010157779976725505,
+        "tau_high": 0.21869069960118098
+      },
+      "UDP": {
+        "tau_low": 0.002680142223834991,
+        "tau_mid": 0.008533080690540373,
+        "tau_high": 0.10736754792060851
+      },
+      "OTHER": {
+        "tau_low": 0.22148852795362475,
+        "tau_mid": 0.2516915090382099,
+        "tau_high": 0.3020298108458519
+      }
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9981084608545974,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.001891539145402614,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105534,
+        "fp": 200,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 29,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 29
+        },
+        "orange": {
+          "total": 93,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 93
+        },
+        "orange_ddos": {
+          "total": 8,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 8
+        },
+        "yellow": {
+          "total": 70,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 70
+        },
+        "normal": {
+          "total": 105534,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105534
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9947947036502113,
+      "precision": 0.8755871607515657,
+      "recall": 0.9700758944705458,
+      "f1_score": 0.9204128519013819,
+      "false_positive_rate": 0.004413769479489974,
+      "false_negative_rate": 0.029924105529454282,
+      "roc_auc": 0.9649922485807819,
+      "pr_auc": 0.4989904716498269,
+      "average_precision": 0.49905643579204617,
+      "confusion_matrix": {
+        "tn": 430150,
+        "fp": 1907,
+        "fn": 414,
+        "tp": 13421
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7927,
+          "missed": 11,
+          "detection_rate": 0.9986142605190225
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5494,
+          "missed": 403,
+          "detection_rate": 0.9316601661861964
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 39,
+          "tp": 3,
+          "ftp_tp": 3,
+          "ssh_tp": 0,
+          "fp": 36
+        },
+        "orange": {
+          "total": 10810,
+          "tp": 9659,
+          "ftp_tp": 4411,
+          "ssh_tp": 5248,
+          "fp": 1151
+        },
+        "orange_ddos": {
+          "total": 57,
+          "tp": 13,
+          "ftp_tp": 0,
+          "ssh_tp": 13,
+          "fp": 44
+        },
+        "yellow": {
+          "total": 4422,
+          "tp": 3746,
+          "ftp_tp": 3513,
+          "ssh_tp": 233,
+          "fp": 676
+        },
+        "normal": {
+          "total": 430564,
+          "tp": 414,
+          "ftp_tp": 11,
+          "ssh_tp": 403,
+          "fp": 430150
+        }
+      }
+    }
+  },
+  "t4b_combo_proto_dspot": {
+    "thresholds_by_protocol": {
+      "TCP": {
+        "tau_low": 0.0028336011804640303,
+        "tau_mid": 0.010157779976725505,
+        "tau_high": 0.04216850137710241
+      },
+      "UDP": {
+        "tau_low": 0.002680142223834991,
+        "tau_mid": 0.008533080690540373,
+        "tau_high": 0.03441951069980973
+      },
+      "OTHER": {
+        "tau_low": 0.22148852795362475,
+        "tau_mid": 0.2516915090382099,
+        "tau_high": 0.3020298108458519
+      }
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9981746647246865,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0018253352753135226,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105541,
+        "fp": 193,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 22,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 22
+        },
+        "orange": {
+          "total": 93,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 93
+        },
+        "orange_ddos": {
+          "total": 8,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 8
+        },
+        "yellow": {
+          "total": 70,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 70
+        },
+        "normal": {
+          "total": 105541,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105541
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9945412790541207,
+      "precision": 0.8691794572890357,
+      "recall": 0.9700758944705458,
+      "f1_score": 0.9168602268069408,
+      "false_positive_rate": 0.004675309044871395,
+      "false_negative_rate": 0.029924105529454282,
+      "roc_auc": 0.9649922485807819,
+      "pr_auc": 0.4989904716498269,
+      "average_precision": 0.49905643579204617,
+      "confusion_matrix": {
+        "tn": 430037,
+        "fp": 2020,
+        "fn": 414,
+        "tp": 13421
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7927,
+          "missed": 11,
+          "detection_rate": 0.9986142605190225
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5494,
+          "missed": 403,
+          "detection_rate": 0.9316601661861964
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 194,
+          "tp": 1,
+          "ftp_tp": 1,
+          "ssh_tp": 0,
+          "fp": 193
+        },
+        "orange": {
+          "total": 10770,
+          "tp": 9661,
+          "ftp_tp": 4413,
+          "ssh_tp": 5248,
+          "fp": 1109
+        },
+        "orange_ddos": {
+          "total": 57,
+          "tp": 13,
+          "ftp_tp": 0,
+          "ssh_tp": 13,
+          "fp": 44
+        },
+        "yellow": {
+          "total": 4420,
+          "tp": 3746,
+          "ftp_tp": 3513,
+          "ssh_tp": 233,
+          "fp": 674
+        },
+        "normal": {
+          "total": 430451,
+          "tp": 414,
+          "ftp_tp": 11,
+          "ssh_tp": 403,
+          "fp": 430037
+        }
+      }
+    }
+  },
+  "t4c_combo_all3": {
+    "thresholds_by_protocol": {
+      "TCP": {
+        "tau_low": 0.577057541825277,
+        "tau_mid": 1.568908032447374,
+        "tau_high": 29.5296303348764
+      },
+      "UDP": {
+        "tau_low": 0.5573006175635054,
+        "tau_mid": 1.3656871380086488,
+        "tau_high": 14.76183441780633
+      },
+      "OTHER": {
+        "tau_low": 30.201975831974785,
+        "tau_mid": 34.320427081789525,
+        "tau_high": 41.18451249814743
+      }
+    },
+    "previous_distribution_test": {
+      "total_records": 105734,
+      "normal_records": 105734,
+      "attack_records": 0,
+      "accuracy": 0.9980895454631433,
+      "precision": 0.0,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0019104545368566403,
+      "false_negative_rate": null,
+      "roc_auc": null,
+      "pr_auc": null,
+      "average_precision": null,
+      "confusion_matrix": {
+        "tn": 105532,
+        "fp": 202,
+        "fn": 0,
+        "tp": 0
+      },
+      "attack_type_results": {},
+      "tier_breakdown": {
+        "red": {
+          "total": 29,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 29
+        },
+        "orange": {
+          "total": 102,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 102
+        },
+        "orange_ddos": {
+          "total": 8,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 8
+        },
+        "yellow": {
+          "total": 63,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 63
+        },
+        "normal": {
+          "total": 105532,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 105532
+        }
+      }
+    },
+    "reference_validation": {
+      "total_records": 445892,
+      "normal_records": 432057,
+      "attack_records": 13835,
+      "accuracy": 0.9947812474769675,
+      "precision": 0.87141750580945,
+      "recall": 0.9757860498735093,
+      "f1_score": 0.9206533228765302,
+      "false_positive_rate": 0.004610502780883078,
+      "false_negative_rate": 0.024213950126490785,
+      "roc_auc": 0.9668091354705948,
+      "pr_auc": 0.5039979430878613,
+      "average_precision": 0.5040634836397492,
+      "confusion_matrix": {
+        "tn": 430065,
+        "fp": 1992,
+        "fn": 335,
+        "tp": 13500
+      },
+      "attack_type_results": {
+        "FTP-PATATOR": {
+          "total": 7938,
+          "detected": 7927,
+          "missed": 11,
+          "detection_rate": 0.9986142605190225
+        },
+        "SSH-PATATOR": {
+          "total": 5897,
+          "detected": 5573,
+          "missed": 324,
+          "detection_rate": 0.9450568085467187
+        }
+      },
+      "tier_breakdown": {
+        "red": {
+          "total": 42,
+          "tp": 3,
+          "ftp_tp": 3,
+          "ssh_tp": 0,
+          "fp": 39
+        },
+        "orange": {
+          "total": 11196,
+          "tp": 9981,
+          "ftp_tp": 4419,
+          "ssh_tp": 5562,
+          "fp": 1215
+        },
+        "orange_ddos": {
+          "total": 49,
+          "tp": 0,
+          "ftp_tp": 0,
+          "ssh_tp": 0,
+          "fp": 49
+        },
+        "yellow": {
+          "total": 4205,
+          "tp": 3516,
+          "ftp_tp": 3505,
+          "ssh_tp": 11,
+          "fp": 689
+        },
+        "normal": {
+          "total": 430400,
+          "tp": 335,
+          "ftp_tp": 11,
+          "ssh_tp": 324,
+          "fp": 430065
+        }
+      }
+    }
+  }
+}
