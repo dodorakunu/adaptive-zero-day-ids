@@ -1,0 +1,2 @@
+# Preserve exact LF bytes for SHA-256 verified JSON artifacts in tracked bundle stores
+experiments/reports/**/base_bundle_k8_store/**/*.json text eol=lf
