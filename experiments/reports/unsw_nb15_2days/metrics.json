@@ -1,0 +1,1098 @@
+{
+  "created_at": "2026-12-27T14:44:04.499997+00:00",
+  "dataset": "UNSW-NB15 (2-day chronological evaluation)",
+  "config_path": "C:\\GitHub\\adaptive-zero-day-ids\\config\\tam_adaptif.json",
+  "base_bundle_id": "bundle-unsw-nb15-conn-hist-log1p-k8",
+  "split_summary": {
+    "dataset": "UNSW-NB15 (UNSW_Flow.parquet)",
+    "day1_pre_attack_rows_excluded": 176241,
+    "day1_clean_window_start_utc": "2015-01-22T13:49:29+00:00",
+    "session_idle_seconds": 120,
+    "day1_split_diagnostics": {
+      "cutoffs_utc": [
+        "2015-01-22T18:48:15+00:00",
+        "2015-01-22T20:43:12+00:00",
+        "2015-01-22T22:20:15+00:00"
+      ],
+      "boundary_rows_excluded": 4147,
+      "boundary_sessions_excluded": 103
+    },
+    "input_dim": 18,
+    "feature_names": [
+      "duration_us",
+      "fwd_packets",
+      "bwd_packets",
+      "fwd_bytes",
+      "bwd_bytes",
+      "packet_rate",
+      "byte_rate",
+      "mean_pkt_len",
+      "flow_iat_mean",
+      "hist_src_5m_count",
+      "hist_src_15m_count",
+      "hist_src_service_5m_count",
+      "hist_src_service_15m_count",
+      "hist_src_dst_service_5m_count",
+      "hist_src_dst_service_15m_count",
+      "protocol=TCP",
+      "protocol=UDP",
+      "protocol=UNKNOWN"
+    ],
+    "splits": {
+      "normal_training": {
+        "records": 386163,
+        "duplicates_removed": 18358,
+        "benign": 386163,
+        "attack": 0,
+        "first_avail_utc": "2015-01-22T13:49:30.000918+00:00",
+        "last_avail_utc": "2015-01-22T18:48:14.832353+00:00"
+      },
+      "normal_validation": {
+        "records": 134833,
+        "duplicates_removed": 0,
+        "benign": 134833,
+        "attack": 0,
+        "first_avail_utc": "2015-01-22T18:48:16.000006+00:00",
+        "last_avail_utc": "2015-01-22T20:43:11.855600+00:00"
+      },
+      "normal_calibration": {
+        "records": 134861,
+        "duplicates_removed": 0,
+        "benign": 134861,
+        "attack": 0,
+        "first_avail_utc": "2015-01-22T20:43:13.000942+00:00",
+        "last_avail_utc": "2015-01-22T22:20:14.871152+00:00"
+      },
+      "previous_distribution_test": {
+        "records": 168594,
+        "duplicates_removed": 0,
+        "benign": 168594,
+        "attack": 0,
+        "first_avail_utc": "2015-01-22T22:20:16.001032+00:00",
+        "last_avail_utc": "2015-01-23T00:25:25.222469+00:00"
+      },
+      "reference_validation": {
+        "records": 1036218,
+        "duplicates_removed": 0,
+        "benign": 950853,
+        "attack": 85365,
+        "first_avail_utc": "2015-02-18T00:23:29.121477+00:00",
+        "last_avail_utc": "2015-02-18T12:21:10.200933+00:00"
+      }
+    }
+  },
+  "profiles": {
+    "eski_m05": {
+      "previous_distribution_test": {
+        "total_records": 168594,
+        "normal_records": 168594,
+        "attack_records": 0,
+        "accuracy": 0.9993712706264755,
+        "precision": 0.0,
+        "recall": null,
+        "f1_score": null,
+        "false_positive_rate": 0.0006287293735245619,
+        "false_negative_rate": null,
+        "roc_auc": null,
+        "pr_auc": null,
+        "average_precision": null,
+        "confusion_matrix": {
+          "tn": 168488,
+          "fp": 106,
+          "fn": 0,
+          "tp": 0
+        },
+        "attack_type_results": {},
+        "drifts": 27,
+        "activations": 6,
+        "rejections": 0,
+        "cooldown_skips": 21,
+        "burst_freezes": 0,
+        "tiered_updates": 0,
+        "stream_ms_per_record": 0.05411598396146956,
+        "tier_breakdown": {
+          "red": {
+            "total": 106,
+            "tp": 0,
+            "fp": 106,
+            "by_attack": {}
+          },
+          "orange": {
+            "total": 0,
+            "tp": 0,
+            "fp": 0,
+            "by_attack": {}
+          },
+          "orange_ddos": {
+            "total": 0,
+            "tp": 0,
+            "fp": 0,
+            "by_attack": {}
+          },
+          "yellow": {
+            "total": 0,
+            "tp": 0,
+            "fp": 0,
+            "by_attack": {}
+          },
+          "normal": {
+            "total": 168488,
+            "tp": 0,
+            "fp": 168488,
+            "by_attack": {}
+          }
+        }
+      },
+      "reference_validation": {
+        "total_records": 1036218,
+        "normal_records": 950853,
+        "attack_records": 85365,
+        "accuracy": 0.9130675205410445,
+        "precision": 0.4759863128093366,
+        "recall": 0.547519475194752,
+        "f1_score": 0.5092531556611226,
+        "false_positive_rate": 0.05411456870830717,
+        "false_negative_rate": 0.45248052480524803,
+        "roc_auc": 0.9499497573975858,
+        "pr_auc": 0.4782686241094103,
+        "average_precision": 0.4784014706372774,
+        "confusion_matrix": {
+          "tn": 899398,
+          "fp": 51455,
+          "fn": 38626,
+          "tp": 46739
+        },
+        "attack_type_results": {
+          "ANALYSIS": {
+            "total": 1883,
+            "detected": 1836,
+            "missed": 47,
+            "detection_rate": 0.9750398300584174
+          },
+          "BACKDOOR": {
+            "total": 1684,
+            "detected": 1421,
+            "missed": 263,
+            "detection_rate": 0.8438242280285035
+          },
+          "DOS": {
+            "total": 4840,
+            "detected": 2476,
+            "missed": 2364,
+            "detection_rate": 0.5115702479338843
+          },
+          "EXPLOITS": {
+            "total": 23557,
+            "detected": 5903,
+            "missed": 17654,
+            "detection_rate": 0.2505836906227448
+          },
+          "FUZZERS": {
+            "total": 17804,
+            "detected": 10644,
+            "missed": 7160,
+            "detection_rate": 0.5978431813075713
+          },
+          "GENERIC": {
+            "total": 22545,
+            "detected": 20093,
+            "missed": 2452,
+            "detection_rate": 0.8912397427367488
+          },
+          "RECONNAISSANCE": {
+            "total": 11617,
+            "detected": 3879,
+            "missed": 7738,
+            "detection_rate": 0.3339072049582508
+          },
+          "SHELLCODE": {
+            "total": 1288,
+            "detected": 432,
+            "missed": 856,
+            "detection_rate": 0.33540372670807456
+          },
+          "WORMS": {
+            "total": 147,
+            "detected": 55,
+            "missed": 92,
+            "detection_rate": 0.3741496598639456
+          }
+        },
+        "drifts": 184,
+        "activations": 11,
+        "rejections": 67,
+        "cooldown_skips": 106,
+        "burst_freezes": 0,
+        "tiered_updates": 0,
+        "stream_ms_per_record": 0.04854327824839947,
+        "tier_breakdown": {
+          "red": {
+            "total": 98194,
+            "tp": 46739,
+            "fp": 51455,
+            "by_attack": {
+              "ANALYSIS": 1836,
+              "BACKDOOR": 1421,
+              "DOS": 2476,
+              "EXPLOITS": 5903,
+              "FUZZERS": 10644,
+              "GENERIC": 20093,
+              "RECONNAISSANCE": 3879,
+              "SHELLCODE": 432,
+              "WORMS": 55
+            }
+          },
+          "orange": {
+            "total": 0,
+            "tp": 0,
+            "fp": 0,
+            "by_attack": {
+              "ANALYSIS": 0,
+              "BACKDOOR": 0,
+              "DOS": 0,
+              "EXPLOITS": 0,
+              "FUZZERS": 0,
+              "GENERIC": 0,
+              "RECONNAISSANCE": 0,
+              "SHELLCODE": 0,
+              "WORMS": 0
+            }
+          },
+          "orange_ddos": {
+            "total": 0,
+            "tp": 0,
+            "fp": 0,
+            "by_attack": {
+              "ANALYSIS": 0,
+              "BACKDOOR": 0,
+              "DOS": 0,
+              "EXPLOITS": 0,
+              "FUZZERS": 0,
+              "GENERIC": 0,
+              "RECONNAISSANCE": 0,
+              "SHELLCODE": 0,
+              "WORMS": 0
+            }
+          },
+          "yellow": {
+            "total": 0,
+            "tp": 0,
+            "fp": 0,
+            "by_attack": {
+              "ANALYSIS": 0,
+              "BACKDOOR": 0,
+              "DOS": 0,
+              "EXPLOITS": 0,
+              "FUZZERS": 0,
+              "GENERIC": 0,
+              "RECONNAISSANCE": 0,
+              "SHELLCODE": 0,
+              "WORMS": 0
+            }
+          },
+          "normal": {
+            "total": 938024,
+            "tp": 38626,
+            "fp": 899398,
+            "by_attack": {
+              "ANALYSIS": 47,
+              "BACKDOOR": 263,
+              "DOS": 2364,
+              "EXPLOITS": 17654,
+              "FUZZERS": 7160,
+              "GENERIC": 2452,
+              "RECONNAISSANCE": 7738,
+              "SHELLCODE": 856,
+              "WORMS": 92
+            }
+          }
+        },
+        "post_adaptation_day1_fpr": 0.001512509341969465,
+        "score_quantiles": {
+          "cal_median": 0.00038056366611272097,
+          "cal_q80": 0.0014812706504017115,
+          "cal_q999": 0.03496683351695556,
+          "day2_benign_median": 0.0001874759327620268,
+          "day2_benign_q99": 0.23171204328536987,
+          "day2_attack_median": 0.03590796887874603,
+          "day2_attack_q25": 0.008560591377317905,
+          "day2_attack_q75": 0.1494084894657135
+        }
+      }
+    },
+    "uc_basamak_dengeli": {
+      "previous_distribution_test": {
+        "total_records": 168594,
+        "normal_records": 168594,
+        "attack_records": 0,
+        "accuracy": 0.9937423633106753,
+        "precision": 0.0,
+        "recall": null,
+        "f1_score": null,
+        "false_positive_rate": 0.00625763668932465,
+        "false_negative_rate": null,
+        "roc_auc": null,
+        "pr_auc": null,
+        "average_precision": null,
+        "confusion_matrix": {
+          "tn": 167539,
+          "fp": 1055,
+          "fn": 0,
+          "tp": 0
+        },
+        "attack_type_results": {},
+        "drifts": 27,
+        "activations": 6,
+        "rejections": 0,
+        "cooldown_skips": 21,
+        "burst_freezes": 0,
+        "tiered_updates": 0,
+        "stream_ms_per_record": 0.08813615193897767,
+        "tier_breakdown": {
+          "red": {
+            "total": 71,
+            "tp": 0,
+            "fp": 71,
+            "by_attack": {}
+          },
+          "orange": {
+            "total": 615,
+            "tp": 0,
+            "fp": 615,
+            "by_attack": {}
+          },
+          "orange_ddos": {
+            "total": 290,
+            "tp": 0,
+            "fp": 290,
+            "by_attack": {}
+          },
+          "yellow": {
+            "total": 79,
+            "tp": 0,
+            "fp": 79,
+            "by_attack": {}
+          },
+          "normal": {
+            "total": 167539,
+            "tp": 0,
+            "fp": 167539,
+            "by_attack": {}
+          }
+        },
+        "tiered_thresholds": {
+          "tau_high": 0.04111246146261743,
+          "tau_mid": 0.010456753522157627,
+          "tau_low": 0.0027574711479246617
+        },
+        "initial_tiered_thresholds": {
+          "tau_high": 0.04111246146261743,
+          "tau_mid": 0.010456753522157627,
+          "tau_low": 0.0027574711479246617
+        }
+      },
+      "reference_validation": {
+        "total_records": 1036218,
+        "normal_records": 950853,
+        "attack_records": 85365,
+        "accuracy": 0.9303824098790023,
+        "precision": 0.5498304573882903,
+        "recall": 0.8547765477654776,
+        "f1_score": 0.6692009629714547,
+        "false_positive_rate": 0.06282990115191307,
+        "false_negative_rate": 0.14522345223452235,
+        "roc_auc": 0.9529554505531096,
+        "pr_auc": 0.48592407703322454,
+        "average_precision": 0.48606181996347175,
+        "confusion_matrix": {
+          "tn": 891111,
+          "fp": 59742,
+          "fn": 12397,
+          "tp": 72968
+        },
+        "attack_type_results": {
+          "ANALYSIS": {
+            "total": 1883,
+            "detected": 1872,
+            "missed": 11,
+            "detection_rate": 0.9941582580987786
+          },
+          "BACKDOOR": {
+            "total": 1684,
+            "detected": 1593,
+            "missed": 91,
+            "detection_rate": 0.9459619952494062
+          },
+          "DOS": {
+            "total": 4840,
+            "detected": 3990,
+            "missed": 850,
+            "detection_rate": 0.8243801652892562
+          },
+          "EXPLOITS": {
+            "total": 23557,
+            "detected": 16998,
+            "missed": 6559,
+            "detection_rate": 0.7215689603939381
+          },
+          "FUZZERS": {
+            "total": 17804,
+            "detected": 15864,
+            "missed": 1940,
+            "detection_rate": 0.8910357223095934
+          },
+          "GENERIC": {
+            "total": 22545,
+            "detected": 21737,
+            "missed": 808,
+            "detection_rate": 0.9641605677533821
+          },
+          "RECONNAISSANCE": {
+            "total": 11617,
+            "detected": 9757,
+            "missed": 1860,
+            "detection_rate": 0.8398898166480159
+          },
+          "SHELLCODE": {
+            "total": 1288,
+            "detected": 1037,
+            "missed": 251,
+            "detection_rate": 0.8051242236024845
+          },
+          "WORMS": {
+            "total": 147,
+            "detected": 120,
+            "missed": 27,
+            "detection_rate": 0.8163265306122449
+          }
+        },
+        "drifts": 186,
+        "activations": 0,
+        "rejections": 98,
+        "cooldown_skips": 87,
+        "burst_freezes": 98,
+        "tiered_updates": 0,
+        "stream_ms_per_record": 0.06649925633409186,
+        "tier_breakdown": {
+          "red": {
+            "total": 87723,
+            "tp": 41112,
+            "fp": 46611,
+            "by_attack": {
+              "ANALYSIS": 1794,
+              "BACKDOOR": 1395,
+              "DOS": 2216,
+              "EXPLOITS": 4243,
+              "FUZZERS": 9072,
+              "GENERIC": 19724,
+              "RECONNAISSANCE": 2374,
+              "SHELLCODE": 256,
+              "WORMS": 38
+            }
+          },
+          "orange": {
+            "total": 28275,
+            "tp": 19306,
+            "fp": 8969,
+            "by_attack": {
+              "ANALYSIS": 48,
+              "BACKDOOR": 86,
+              "DOS": 1021,
+              "EXPLOITS": 6886,
+              "FUZZERS": 4832,
+              "GENERIC": 1273,
+              "RECONNAISSANCE": 4684,
+              "SHELLCODE": 430,
+              "WORMS": 46
+            }
+          },
+          "orange_ddos": {
+            "total": 409,
+            "tp": 4,
+            "fp": 405,
+            "by_attack": {
+              "ANALYSIS": 0,
+              "BACKDOOR": 0,
+              "DOS": 0,
+              "EXPLOITS": 2,
+              "FUZZERS": 0,
+              "GENERIC": 1,
+              "RECONNAISSANCE": 0,
+              "SHELLCODE": 0,
+              "WORMS": 1
+            }
+          },
+          "yellow": {
+            "total": 16303,
+            "tp": 12546,
+            "fp": 3757,
+            "by_attack": {
+              "ANALYSIS": 30,
+              "BACKDOOR": 112,
+              "DOS": 753,
+              "EXPLOITS": 5867,
+              "FUZZERS": 1960,
+              "GENERIC": 739,
+              "RECONNAISSANCE": 2699,
+              "SHELLCODE": 351,
+              "WORMS": 35
+            }
+          },
+          "normal": {
+            "total": 903508,
+            "tp": 12397,
+            "fp": 891111,
+            "by_attack": {
+              "ANALYSIS": 11,
+              "BACKDOOR": 91,
+              "DOS": 850,
+              "EXPLOITS": 6559,
+              "FUZZERS": 1940,
+              "GENERIC": 808,
+              "RECONNAISSANCE": 1860,
+              "SHELLCODE": 251,
+              "WORMS": 27
+            }
+          }
+        },
+        "tiered_thresholds": {
+          "tau_high": 0.04111246146261743,
+          "tau_mid": 0.010456753522157627,
+          "tau_low": 0.0027574711479246617
+        },
+        "initial_tiered_thresholds": {
+          "tau_high": 0.04111246146261743,
+          "tau_mid": 0.010456753522157627,
+          "tau_low": 0.0027574711479246617
+        },
+        "post_adaptation_day1_fpr": 0.0005516210541300403,
+        "score_quantiles": {
+          "cal_median": 0.00038056366611272097,
+          "cal_q80": 0.0014812706504017115,
+          "cal_q999": 0.03496683351695556,
+          "day2_benign_median": 0.00027406879235059023,
+          "day2_benign_q99": 0.22411873936653137,
+          "day2_attack_median": 0.03587298095226288,
+          "day2_attack_q25": 0.009451672434806824,
+          "day2_attack_q75": 0.14523163437843323
+        }
+      }
+    },
+    "dengeli_adaptif_median": {
+      "previous_distribution_test": {
+        "total_records": 168594,
+        "normal_records": 168594,
+        "attack_records": 0,
+        "accuracy": 0.9976808190089802,
+        "precision": 0.0,
+        "recall": null,
+        "f1_score": null,
+        "false_positive_rate": 0.0023191809910198466,
+        "false_negative_rate": null,
+        "roc_auc": null,
+        "pr_auc": null,
+        "average_precision": null,
+        "confusion_matrix": {
+          "tn": 168203,
+          "fp": 391,
+          "fn": 0,
+          "tp": 0
+        },
+        "attack_type_results": {},
+        "drifts": 27,
+        "activations": 6,
+        "rejections": 0,
+        "cooldown_skips": 21,
+        "burst_freezes": 0,
+        "tiered_updates": 6,
+        "stream_ms_per_record": 0.06388063098330903,
+        "tier_breakdown": {
+          "red": {
+            "total": 55,
+            "tp": 0,
+            "fp": 55,
+            "by_attack": {}
+          },
+          "orange": {
+            "total": 210,
+            "tp": 0,
+            "fp": 210,
+            "by_attack": {}
+          },
+          "orange_ddos": {
+            "total": 126,
+            "tp": 0,
+            "fp": 126,
+            "by_attack": {}
+          },
+          "yellow": {
+            "total": 0,
+            "tp": 0,
+            "fp": 0,
+            "by_attack": {}
+          },
+          "normal": {
+            "total": 168203,
+            "tp": 0,
+            "fp": 168203,
+            "by_attack": {}
+          }
+        },
+        "tiered_thresholds": {
+          "tau_high": 0.0478526767275598,
+          "tau_mid": 0.012844790312960774,
+          "tau_low": 0.003209546953232007
+        },
+        "initial_tiered_thresholds": {
+          "tau_high": 0.04111246146261743,
+          "tau_mid": 0.010456753522157627,
+          "tau_low": 0.0027574711479246617
+        }
+      },
+      "reference_validation": {
+        "total_records": 1036218,
+        "normal_records": 950853,
+        "attack_records": 85365,
+        "accuracy": 0.9303824098790023,
+        "precision": 0.5498304573882903,
+        "recall": 0.8547765477654776,
+        "f1_score": 0.6692009629714547,
+        "false_positive_rate": 0.06282990115191307,
+        "false_negative_rate": 0.14522345223452235,
+        "roc_auc": 0.9529554505531096,
+        "pr_auc": 0.48592407703322454,
+        "average_precision": 0.48606181996347175,
+        "confusion_matrix": {
+          "tn": 891111,
+          "fp": 59742,
+          "fn": 12397,
+          "tp": 72968
+        },
+        "attack_type_results": {
+          "ANALYSIS": {
+            "total": 1883,
+            "detected": 1872,
+            "missed": 11,
+            "detection_rate": 0.9941582580987786
+          },
+          "BACKDOOR": {
+            "total": 1684,
+            "detected": 1593,
+            "missed": 91,
+            "detection_rate": 0.9459619952494062
+          },
+          "DOS": {
+            "total": 4840,
+            "detected": 3990,
+            "missed": 850,
+            "detection_rate": 0.8243801652892562
+          },
+          "EXPLOITS": {
+            "total": 23557,
+            "detected": 16998,
+            "missed": 6559,
+            "detection_rate": 0.7215689603939381
+          },
+          "FUZZERS": {
+            "total": 17804,
+            "detected": 15864,
+            "missed": 1940,
+            "detection_rate": 0.8910357223095934
+          },
+          "GENERIC": {
+            "total": 22545,
+            "detected": 21737,
+            "missed": 808,
+            "detection_rate": 0.9641605677533821
+          },
+          "RECONNAISSANCE": {
+            "total": 11617,
+            "detected": 9757,
+            "missed": 1860,
+            "detection_rate": 0.8398898166480159
+          },
+          "SHELLCODE": {
+            "total": 1288,
+            "detected": 1037,
+            "missed": 251,
+            "detection_rate": 0.8051242236024845
+          },
+          "WORMS": {
+            "total": 147,
+            "detected": 120,
+            "missed": 27,
+            "detection_rate": 0.8163265306122449
+          }
+        },
+        "drifts": 186,
+        "activations": 0,
+        "rejections": 98,
+        "cooldown_skips": 87,
+        "burst_freezes": 98,
+        "tiered_updates": 0,
+        "stream_ms_per_record": 0.06253491707343437,
+        "tier_breakdown": {
+          "red": {
+            "total": 87723,
+            "tp": 41112,
+            "fp": 46611,
+            "by_attack": {
+              "ANALYSIS": 1794,
+              "BACKDOOR": 1395,
+              "DOS": 2216,
+              "EXPLOITS": 4243,
+              "FUZZERS": 9072,
+              "GENERIC": 19724,
+              "RECONNAISSANCE": 2374,
+              "SHELLCODE": 256,
+              "WORMS": 38
+            }
+          },
+          "orange": {
+            "total": 28275,
+            "tp": 19306,
+            "fp": 8969,
+            "by_attack": {
+              "ANALYSIS": 48,
+              "BACKDOOR": 86,
+              "DOS": 1021,
+              "EXPLOITS": 6886,
+              "FUZZERS": 4832,
+              "GENERIC": 1273,
+              "RECONNAISSANCE": 4684,
+              "SHELLCODE": 430,
+              "WORMS": 46
+            }
+          },
+          "orange_ddos": {
+            "total": 409,
+            "tp": 4,
+            "fp": 405,
+            "by_attack": {
+              "ANALYSIS": 0,
+              "BACKDOOR": 0,
+              "DOS": 0,
+              "EXPLOITS": 2,
+              "FUZZERS": 0,
+              "GENERIC": 1,
+              "RECONNAISSANCE": 0,
+              "SHELLCODE": 0,
+              "WORMS": 1
+            }
+          },
+          "yellow": {
+            "total": 16303,
+            "tp": 12546,
+            "fp": 3757,
+            "by_attack": {
+              "ANALYSIS": 30,
+              "BACKDOOR": 112,
+              "DOS": 753,
+              "EXPLOITS": 5867,
+              "FUZZERS": 1960,
+              "GENERIC": 739,
+              "RECONNAISSANCE": 2699,
+              "SHELLCODE": 351,
+              "WORMS": 35
+            }
+          },
+          "normal": {
+            "total": 903508,
+            "tp": 12397,
+            "fp": 891111,
+            "by_attack": {
+              "ANALYSIS": 11,
+              "BACKDOOR": 91,
+              "DOS": 850,
+              "EXPLOITS": 6559,
+              "FUZZERS": 1940,
+              "GENERIC": 808,
+              "RECONNAISSANCE": 1860,
+              "SHELLCODE": 251,
+              "WORMS": 27
+            }
+          }
+        },
+        "tiered_thresholds": {
+          "tau_high": 0.04111246146261743,
+          "tau_mid": 0.010456753522157627,
+          "tau_low": 0.0027574711479246617
+        },
+        "initial_tiered_thresholds": {
+          "tau_high": 0.04111246146261743,
+          "tau_mid": 0.010456753522157627,
+          "tau_low": 0.0027574711479246617
+        },
+        "post_adaptation_day1_fpr": 0.0005516210541300403,
+        "score_quantiles": {
+          "cal_median": 0.00038056366611272097,
+          "cal_q80": 0.0014812706504017115,
+          "cal_q999": 0.03496683351695556,
+          "day2_benign_median": 0.00027406879235059023,
+          "day2_benign_q99": 0.22411873936653137,
+          "day2_attack_median": 0.03587298095226288,
+          "day2_attack_q25": 0.009451672434806824,
+          "day2_attack_q75": 0.14523163437843323
+        }
+      }
+    },
+    "tam_adaptif_median": {
+      "previous_distribution_test": {
+        "total_records": 168594,
+        "normal_records": 168594,
+        "attack_records": 0,
+        "accuracy": 0.9957946308884065,
+        "precision": 0.0,
+        "recall": null,
+        "f1_score": null,
+        "false_positive_rate": 0.004205369111593533,
+        "false_negative_rate": null,
+        "roc_auc": null,
+        "pr_auc": null,
+        "average_precision": null,
+        "confusion_matrix": {
+          "tn": 167885,
+          "fp": 709,
+          "fn": 0,
+          "tp": 0
+        },
+        "attack_type_results": {},
+        "drifts": 27,
+        "activations": 6,
+        "rejections": 0,
+        "cooldown_skips": 21,
+        "burst_freezes": 0,
+        "tiered_updates": 6,
+        "stream_ms_per_record": 0.06104544527088746,
+        "tier_breakdown": {
+          "red": {
+            "total": 82,
+            "tp": 0,
+            "fp": 82,
+            "by_attack": {}
+          },
+          "orange": {
+            "total": 386,
+            "tp": 0,
+            "fp": 386,
+            "by_attack": {}
+          },
+          "orange_ddos": {
+            "total": 221,
+            "tp": 0,
+            "fp": 221,
+            "by_attack": {}
+          },
+          "yellow": {
+            "total": 20,
+            "tp": 0,
+            "fp": 20,
+            "by_attack": {}
+          },
+          "normal": {
+            "total": 167885,
+            "tp": 0,
+            "fp": 167885,
+            "by_attack": {}
+          }
+        },
+        "tiered_thresholds": {
+          "tau_high": 0.04069949890970964,
+          "tau_mid": 0.011557347446078626,
+          "tau_low": 0.002953155465174994
+        },
+        "initial_tiered_thresholds": {
+          "tau_high": 0.03496683351695556,
+          "tau_mid": 0.009408665355294943,
+          "tau_low": 0.0025371932890266183
+        }
+      },
+      "reference_validation": {
+        "total_records": 1036218,
+        "normal_records": 950853,
+        "attack_records": 85365,
+        "accuracy": 0.932314435765447,
+        "precision": 0.5560198946408076,
+        "recall": 0.8852808528085281,
+        "f1_score": 0.6830410202412317,
+        "false_positive_rate": 0.06346301689114932,
+        "false_negative_rate": 0.11471914719147192,
+        "roc_auc": 0.9529554505531096,
+        "pr_auc": 0.48592407703322454,
+        "average_precision": 0.48606181996347175,
+        "confusion_matrix": {
+          "tn": 890509,
+          "fp": 60344,
+          "fn": 9793,
+          "tp": 75572
+        },
+        "attack_type_results": {
+          "ANALYSIS": {
+            "total": 1883,
+            "detected": 1880,
+            "missed": 3,
+            "detection_rate": 0.9984067976633032
+          },
+          "BACKDOOR": {
+            "total": 1684,
+            "detected": 1627,
+            "missed": 57,
+            "detection_rate": 0.9661520190023754
+          },
+          "DOS": {
+            "total": 4840,
+            "detected": 4165,
+            "missed": 675,
+            "detection_rate": 0.8605371900826446
+          },
+          "EXPLOITS": {
+            "total": 23557,
+            "detected": 18267,
+            "missed": 5290,
+            "detection_rate": 0.7754382985948974
+          },
+          "FUZZERS": {
+            "total": 17804,
+            "detected": 16227,
+            "missed": 1577,
+            "detection_rate": 0.9114243990114581
+          },
+          "GENERIC": {
+            "total": 22545,
+            "detected": 21880,
+            "missed": 665,
+            "detection_rate": 0.9705034375693058
+          },
+          "RECONNAISSANCE": {
+            "total": 11617,
+            "detected": 10279,
+            "missed": 1338,
+            "detection_rate": 0.8848239648790566
+          },
+          "SHELLCODE": {
+            "total": 1288,
+            "detected": 1118,
+            "missed": 170,
+            "detection_rate": 0.8680124223602484
+          },
+          "WORMS": {
+            "total": 147,
+            "detected": 129,
+            "missed": 18,
+            "detection_rate": 0.8775510204081632
+          }
+        },
+        "drifts": 186,
+        "activations": 0,
+        "rejections": 98,
+        "cooldown_skips": 87,
+        "burst_freezes": 98,
+        "tiered_updates": 0,
+        "stream_ms_per_record": 0.058917374818812256,
+        "tier_breakdown": {
+          "red": {
+            "total": 91615,
+            "tp": 42995,
+            "fp": 48620,
+            "by_attack": {
+              "ANALYSIS": 1819,
+              "BACKDOOR": 1407,
+              "DOS": 2308,
+              "EXPLOITS": 4855,
+              "FUZZERS": 9678,
+              "GENERIC": 19882,
+              "RECONNAISSANCE": 2705,
+              "SHELLCODE": 297,
+              "WORMS": 44
+            }
+          },
+          "orange": {
+            "total": 27451,
+            "tp": 19663,
+            "fp": 7788,
+            "by_attack": {
+              "ANALYSIS": 24,
+              "BACKDOOR": 100,
+              "DOS": 1058,
+              "EXPLOITS": 7134,
+              "FUZZERS": 4655,
+              "GENERIC": 1213,
+              "RECONNAISSANCE": 4946,
+              "SHELLCODE": 484,
+              "WORMS": 49
+            }
+          },
+          "orange_ddos": {
+            "total": 519,
+            "tp": 2,
+            "fp": 517,
+            "by_attack": {
+              "ANALYSIS": 0,
+              "BACKDOOR": 0,
+              "DOS": 0,
+              "EXPLOITS": 0,
+              "FUZZERS": 0,
+              "GENERIC": 1,
+              "RECONNAISSANCE": 0,
+              "SHELLCODE": 0,
+              "WORMS": 1
+            }
+          },
+          "yellow": {
+            "total": 16331,
+            "tp": 12912,
+            "fp": 3419,
+            "by_attack": {
+              "ANALYSIS": 37,
+              "BACKDOOR": 120,
+              "DOS": 799,
+              "EXPLOITS": 6278,
+              "FUZZERS": 1894,
+              "GENERIC": 784,
+              "RECONNAISSANCE": 2628,
+              "SHELLCODE": 337,
+              "WORMS": 35
+            }
+          },
+          "normal": {
+            "total": 900302,
+            "tp": 9793,
+            "fp": 890509,
+            "by_attack": {
+              "ANALYSIS": 3,
+              "BACKDOOR": 57,
+              "DOS": 675,
+              "EXPLOITS": 5290,
+              "FUZZERS": 1577,
+              "GENERIC": 665,
+              "RECONNAISSANCE": 1338,
+              "SHELLCODE": 170,
+              "WORMS": 18
+            }
+          }
+        },
+        "tiered_thresholds": {
+          "tau_high": 0.03496683351695556,
+          "tau_mid": 0.009408665355294943,
+          "tau_low": 0.0025371932890266183
+        },
+        "initial_tiered_thresholds": {
+          "tau_high": 0.03496683351695556,
+          "tau_mid": 0.009408665355294943,
+          "tau_low": 0.0025371932890266183
+        },
+        "post_adaptation_day1_fpr": 0.0005516210541300403,
+        "score_quantiles": {
+          "cal_median": 0.00038056366611272097,
+          "cal_q80": 0.0014812706504017115,
+          "cal_q999": 0.03496683351695556,
+          "day2_benign_median": 0.00027406879235059023,
+          "day2_benign_q99": 0.22411873936653137,
+          "day2_attack_median": 0.03587298095226288,
+          "day2_attack_q25": 0.009451672434806824,
+          "day2_attack_q75": 0.14523163437843323
+        }
+      }
+    }
+  }
+}

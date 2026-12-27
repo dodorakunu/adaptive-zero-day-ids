@@ -1,0 +1,15 @@
+{
+  "manifest_version": 1,
+  "bundle_id": "bundle-unsw-nb15-conn-hist-log1p-k8",
+  "model_id": "model-149882020032",
+  "preprocessing_id": "prep-7d47fd39798f",
+  "threshold_id": "thr-1b74ed0fda2b",
+  "valid_from_seq": 0,
+  "created_at": "2026-12-27T14:38:55.138894+00:00",
+  "artifact_sha256": {
+    "preprocessing": "953aeddd2fb39a1a1b90544fc6325cfb6f319bdf602f0c32fc75d53b0c98b77a",
+    "model_manifest": "6e7ede8d3e4e97a242de8fce7dfecf5b88e713746cc0df2f6d630f52f518a2a0",
+    "model_weights": "94a40402b007dc4646b5dc116230c9e8b34ddc8c1b59609a0a49912f88b72974",
+    "threshold": "4d1f8f13d6d64bcf390d670da288ca596ea3e2bb55e440b3e0ca479828bbece5"
+  }
+}

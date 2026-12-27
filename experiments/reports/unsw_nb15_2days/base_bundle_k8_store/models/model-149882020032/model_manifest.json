@@ -1,0 +1,39 @@
+{
+  "artifact_version": 1,
+  "model_id": "model-149882020032",
+  "preprocessing_id": "prep-7d47fd39798f",
+  "training_split": "normal_training",
+  "architecture": {
+    "type": "SymmetricAutoencoder",
+    "input_dim": 18,
+    "hidden_dims": [
+      64,
+      32
+    ],
+    "latent_dim": 8,
+    "hidden_activation": "relu",
+    "output_activation": "linear"
+  },
+  "hyperparameters": {
+    "optimizer": "Adam",
+    "loss": "MSE",
+    "learning_rate": 0.001,
+    "train_batch_size": 256,
+    "max_epochs": 50,
+    "early_stopping_patience": 5,
+    "seed": 42,
+    "device": "cpu"
+  },
+  "training_summary": {
+    "best_epoch": 26,
+    "epochs_ran": 31,
+    "best_val_loss": 0.002358588640476541,
+    "final_train_loss": 0.0004960798163855308,
+    "train_rows_used": 386163,
+    "val_rows_used": 134833,
+    "cal_rows_used": 134861
+  },
+  "weights_file": "weights.npz",
+  "weights_sha256": "94a40402b007dc4646b5dc116230c9e8b34ddc8c1b59609a0a49912f88b72974",
+  "created_at": "2026-12-27T14:38:55.107590+00:00"
+}
