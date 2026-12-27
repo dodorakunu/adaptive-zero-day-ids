@@ -1,0 +1,36 @@
+{
+  "experiment_id": "context_aware_adaptive_tiered_threshold_c1_c3",
+  "profiles": ["C0", "C1", "C2", "C3"],
+  "primary_profile": "C0 balanced adaptive median",
+  "base_bundle_id": "bundle-e6-connection-history-log1p",
+  "feature_profile": "connection_history_v1",
+  "numeric_transform": "log1p",
+  "tier_quantiles": {"high": 0.9995, "mid": 0.98, "low": 0.89},
+  "minimum_calibration_group_records": 10000,
+  "balanced_adaptive_profile": {
+    "confidence_quantile": 0.8,
+    "min_confidence_ratio": 0.7,
+    "max_anomaly_ratio": 0.02,
+    "adapt_lr": 0.00005,
+    "adapt_max_epochs": 3,
+    "replay_mix_ratio": 1.5
+  },
+  "service_groups": {
+    "ftp": [20, 21],
+    "ssh": [22],
+    "dns": [53],
+    "http": [80, 8080],
+    "https": [443],
+    "other": "all other destination ports"
+  },
+  "protocol_encoding": {
+    "6": "TCP",
+    "17": "UDP",
+    "all other protocol values including 0": "UNKNOWN"
+  },
+  "calibration_split": "normal_calibration",
+  "evaluation_splits": ["previous_distribution_test", "reference_validation"],
+  "sealed_splits": ["adaptation_stream", "final_test"],
+  "threshold_adaptation": "Apply only the existing globally anti-poisoned, burst-freeze-gated per-tier multiplicative updates to calibrated context thresholds; do not learn context thresholds from the online stream.",
+  "output_dir": "artifacts/experiments/context_aware_threshold_c1_c3"
+}

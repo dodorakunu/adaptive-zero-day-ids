@@ -1,0 +1,84 @@
+{
+  "experiment_id": "m05_false_positive_root_cause",
+  "primary_profile": "dengeli_adaptif_median",
+  "comparison_profile": "tam_adaptif_median",
+  "static_profile": "uc_basamak_dengeli",
+  "allowed_splits": [
+    "normal_training",
+    "normal_validation",
+    "normal_calibration",
+    "previous_distribution_test",
+    "reference_validation"
+  ],
+  "sealed_splits": ["adaptation_stream", "final_test"],
+  "feature_profile": "connection_history_v1",
+  "numeric_transform": "log1p",
+  "output_dir": "artifacts/experiments/m05_false_positive_analysis",
+  "profiles": {
+    "dengeli_adaptif_median": {
+      "confidence_quantile": 0.8,
+      "min_confidence_ratio": 0.7,
+      "max_anomaly_ratio": 0.02,
+      "adapt_lr": 0.00005,
+      "adapt_max_epochs": 3,
+      "replay_mix_ratio": 1.5,
+      "tiered_kwargs": {
+        "q_high": 0.9995,
+        "q_mid": 0.98,
+        "q_low": 0.89,
+        "enable_red": true,
+        "enable_orange": true,
+        "enable_ddos_channel": true,
+        "enable_yellow": true,
+        "mid_min_hits": 10,
+        "mid_min_ratio": 0.4,
+        "low_min_hits": 15,
+        "low_min_ratio": 0.95
+      }
+    },
+    "tam_adaptif_median": {
+      "confidence_quantile": 0.8,
+      "min_confidence_ratio": 0.7,
+      "max_anomaly_ratio": 0.02,
+      "adapt_lr": 0.00005,
+      "adapt_max_epochs": 3,
+      "replay_mix_ratio": 1.5,
+      "tiered_kwargs": {
+        "q_high": 0.999,
+        "q_mid": 0.975,
+        "q_low": 0.88,
+        "enable_red": true,
+        "enable_orange": true,
+        "enable_ddos_channel": true,
+        "enable_yellow": true,
+        "mid_min_hits": 10,
+        "mid_min_ratio": 0.4,
+        "low_min_hits": 15,
+        "low_min_ratio": 0.95
+      }
+    },
+    "uc_basamak_dengeli": {
+      "confidence_quantile": 0.8,
+      "min_confidence_ratio": 0.7,
+      "max_anomaly_ratio": 0.02,
+      "adapt_lr": 0.00005,
+      "adapt_max_epochs": 3,
+      "replay_mix_ratio": 1.5,
+      "adaptive_tiered": false,
+      "tiered_kwargs": {
+        "q_high": 0.9995,
+        "q_mid": 0.98,
+        "q_low": 0.89,
+        "enable_red": true,
+        "enable_orange": true,
+        "enable_ddos_channel": true,
+        "enable_yellow": true,
+        "mid_min_hits": 10,
+        "mid_min_ratio": 0.4,
+        "low_min_hits": 15,
+        "low_min_ratio": 0.95
+      }
+    }
+  },
+  "minimum_group_size_for_interpretation": 100
+}

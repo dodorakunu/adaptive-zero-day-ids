@@ -1,0 +1,23 @@
+{
+  "experiment_id": "latent_distance_l5_confirmation",
+  "base_bundle_id": "bundle-e6-connection-history-log1p",
+  "base_model_id": "model-9481ca0d87aa",
+  "base_store": "experiments/reports/m05_tiered_confirmation/base_bundle_k8_store",
+  "matrices": "artifacts/experiments/m05_e6_conn_hist_log1p_matrices.npz",
+  "metadata": "artifacts/experiments/m05_eval_metadata.npz",
+  "previous_c0_output": "artifacts/experiments/latent_distance_experiment/c0_replay_utf8/tiered_m05_metrics.json",
+  "methods": ["mahalanobis", "gmm", "kmeans"],
+  "gmm_components": 8,
+  "kmeans_clusters": 16,
+  "latent_calibration_target_fpr": 0.001,
+  "latent_threshold_quantile": 0.999,
+  "scenarios": {
+    "L5a_yellow_only": ["yellow"],
+    "L5b_orange_only": ["orange", "orange_ddos"],
+    "L5c_yellow_orange": ["yellow", "orange", "orange_ddos"],
+    "L5d_all_tiers": ["red", "yellow", "orange", "orange_ddos"]
+  },
+  "preserve_c0_adaptation_decisions": true,
+  "sealed_splits": ["adaptation_stream", "final_test"],
+  "output_dir": "artifacts/experiments/latent_distance_l5"
+}

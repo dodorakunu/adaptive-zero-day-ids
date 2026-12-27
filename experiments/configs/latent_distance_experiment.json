@@ -1,0 +1,21 @@
+{
+  "experiment_id": "latent_distance_experiment",
+  "base_bundle_id": "bundle-e6-connection-history-log1p",
+  "base_model_id": "model-9481ca0d87aa",
+  "base_store": "experiments/reports/m05_tiered_confirmation/base_bundle_k8_store",
+  "feature_profile": "connection_history_v1",
+  "numeric_transform": "log1p",
+  "input_dim": 18,
+  "latent_dim": 8,
+  "allowed_splits": ["normal_training", "normal_validation", "normal_calibration", "previous_distribution_test", "reference_validation"],
+  "sealed_splits": ["adaptation_stream", "final_test"],
+  "latent_methods": {
+    "mahalanobis_covariance": "LedoitWolf",
+    "gmm_components": [1, 2, 4, 8],
+    "kmeans_clusters": [2, 4, 8, 16],
+    "alpha_candidates": [0.25, 0.5, 0.75]
+  },
+  "target_calibration_fpr": [0.001, 0.0025, 0.005, 0.01],
+  "primary_target_fpr": 0.001,
+  "output_dir": "artifacts/experiments/latent_distance_experiment"
+}
